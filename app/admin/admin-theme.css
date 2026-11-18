@@ -497,6 +497,11 @@
 .admin-ui .tent-scope label.checkbox small, .admin-ui .tent-blocks label.checkbox small { display:block; font-weight:400; }
 .admin-ui .tent-blocks p { margin:0; }
 .admin-ui .tent-blocks ul { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+/* Phones: each tick row is tall enough to hit with a thumb. */
+@media (max-width:640px) {
+  .admin-ui .tent-blocks ul { gap:0; }
+  .admin-ui .tent-blocks label.checkbox { min-height:44px; align-items:center; }
+}
 .admin-ui .room-guests > p { grid-column:1 / -1; }
 /* ---------- No-reschedule periods ---------- */
 .admin-ui .blackout-list { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
