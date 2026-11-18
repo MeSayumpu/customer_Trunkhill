@@ -1,4 +1,5 @@
 'use server'
+import { inPlace } from '../../lib/in-place'
 import { redirect } from 'next/navigation'
 import { isAdmin } from '../../lib/auth'
 import { transaction } from '../../lib/db'
@@ -10,7 +11,7 @@ const page = params => '/admin?' + new URLSearchParams({section:'storage',...par
 
 // Removes the slip images of finished bookings in a check-out period, after the admin has downloaded the backup.
 // Bookings, totals and slip fingerprints stay; only the image bytes go, and that cannot be undone.
-export async function purgeSlips(data) {
+export async function purgeSlips(data) { return inPlace(async () => {
   if (!await isAdmin()) redirect('/admin')
   const from = String(data.get('from') || ''), to = String(data.get('to') || '')
   if (!isCalendarDate(from) || !isCalendarDate(to) || from > to) redirect(page({purge:'invalid'}))
@@ -24,4 +25,4 @@ export async function purgeSlips(data) {
     return result.affectedRows
   })
   redirect(page({purged:String(removed)}))
-}
+})}

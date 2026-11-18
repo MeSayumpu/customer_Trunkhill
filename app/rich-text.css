@@ -12,4 +12,3 @@
 .rich-text a { color:#1f4a37; font-weight:600; text-decoration:underline; text-underline-offset:.2em; }
 .rich-text figure { display:grid; gap:6px; margin:0; }
 .rich-text figure img { display:block; width:100%; max-height:420px; border-radius:12px; background:#eef1e8; object-fit:cover; }
-.rich-text figcaption { color:#5d6d61; font-size:.82rem; text-align:center; }

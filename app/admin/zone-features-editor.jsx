@@ -18,7 +18,7 @@ const presets = {
     ['kids','เหมาะกับครอบครัว','','Family friendly',''],
   ],
   facilities:[
-    ['restroom','ห้องน้ำ','ใกล้โซน','Restrooms','Close by'],['shower','ห้องอาบน้ำ','','Showers',''],['sink','จุดล้างจาน','','Camp wagon',''],
+    ['restroom','ห้องน้ำ','ใกล้โซน','Restrooms','Close by'],['shower','ห้องอาบน้ำ','','Showers',''],['sink','จุดล้างจาน','','Dishwashing',''],
     ['parking','ที่จอดรถ','','Parking',''],['store','ร้านค้า','','Shop',''],['coffee','คาเฟ่ / กาแฟ','','Café',''],
     ['trash','จุดทิ้งขยะ','','Waste point',''],['wifi','Wi-Fi','','Wi-Fi',''],
   ],

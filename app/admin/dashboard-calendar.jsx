@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import Link from '../pending-ui'
+import Link, { AdminSearchForm } from '../pending-ui'
 import { adminUrl } from './navigation'
 import { shiftDate } from '../../lib/booking-dates'
 import { AdminIcon } from './admin-icon'
@@ -26,7 +26,7 @@ export function DashboardCalendar({inventory,rows,closures,filters,current}) {
     <div className="dashboard-section-head"><h2><AdminIcon name="rates"/> ปฏิทินการจอง</h2><div className="dashboard-calendar-legend"><span data-state="confirmed">ยืนยันแล้ว</span><span data-state="pending">รอตรวจสอบ</span><span data-state="staying">ช่วงเข้าพัก</span><span data-state="closed">ปิดรับจอง</span></div></div>
     <div className="dashboard-section-head"><div className="actions">
       <Link className="button secondary" href={url({day:move(-1)})} scroll={false} aria-label="ช่วงก่อนหน้า">‹</Link>
-      <form action="/admin" className="dashboard-calendar-date"><input type="hidden" name="section" value="dashboard"/><input type="hidden" name="mode" value={filters.mode}/><input type="hidden" name="from" value={filters.from}/><input type="hidden" name="to" value={filters.to}/><input aria-label="วันที่ในปฏิทิน" type="date" name="day" defaultValue={filters.day} key={filters.day} required/><button className="button secondary">ไป</button></form>
+      <AdminSearchForm className="dashboard-calendar-date"><input type="hidden" name="section" value="dashboard"/><input type="hidden" name="mode" value={filters.mode}/><input type="hidden" name="from" value={filters.from}/><input type="hidden" name="to" value={filters.to}/><input aria-label="วันที่ในปฏิทิน" type="date" name="day" defaultValue={filters.day} key={filters.day} required/><button className="button secondary">ไป</button></AdminSearchForm>
       <Link className="button secondary" href={url({day:move(1)})} scroll={false} aria-label="ช่วงถัดไป">›</Link></div>
       <nav className="actions" aria-label="รูปแบบปฏิทิน">{[['month','เดือน'],['week','สัปดาห์'],['day','วัน']].map(([mode,label])=><Link key={mode} className={'button'+(mode===filters.mode?'':' secondary')} aria-current={mode===filters.mode?'true':undefined} href={url({mode})} scroll={false}>{label}</Link>)}</nav>
     </div>

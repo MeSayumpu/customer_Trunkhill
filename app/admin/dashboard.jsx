@@ -1,4 +1,4 @@
-import Link from '../pending-ui'
+import Link, { AdminSearchForm } from '../pending-ui'
 import { today } from '../../lib/camp'
 import { shiftDate, stayNights } from '../../lib/booking-dates'
 import { money, statuses } from '../../lib/pricing'
@@ -44,9 +44,9 @@ function Trend({data}) {
 
 export async function Dashboard({query={},manager=false}) {
   const current=today(),filters=dashboardFilters(query,current)
-  const filterForm=<form action="/admin" className="dashboard-range"><input type="hidden" name="section" value="dashboard"/>
+  const filterForm=<AdminSearchForm className="dashboard-range"><input type="hidden" name="section" value="dashboard"/>
     <label>ตั้งแต่วันที่<input type="date" name="from" defaultValue={filters.from}/></label><label>ถึงวันที่<input type="date" name="to" defaultValue={filters.to}/></label><button className="button"><AdminIcon name="filter"/>แสดงข้อมูล</button><Link className="button secondary" href={adminUrl('dashboard')}>ทั้งหมด</Link>
-  </form>
+  </AdminSearchForm>
   if(filters.error) return <div className="panel stack">{filterForm}<p role="alert" className="notice error">{filters.error}</p></div>
   const data=await dashboardData(filters,current)
   const lodging=data.usage.filter(i=>i.kind!=='gear')

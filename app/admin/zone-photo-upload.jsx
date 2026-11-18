@@ -62,7 +62,7 @@ export function PhotoBatchUpload({action,remaining,scope,title = 'รูปภ�
   }
 
   return <UploadForm action={action} method="post" encType="multipart/form-data"
-    className="panel stack photo-batch-upload" onSubmit={submit}>
+    className="panel stack photo-batch-upload" onSubmit={submit} onDone={() => setFiles([])}>
     <h2>{title}</h2>
     {kind && <input type="hidden" name="kind" value="image"/>}
     <label>{files.length ? 'เลือกรูปเพิ่ม' : 'เลือกรูปได้หลายไฟล์'}

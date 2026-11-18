@@ -1,5 +1,6 @@
 'use server'
 
+import { inPlace } from '../../lib/in-place'
 import {campZones} from '../../lib/camp-options'
 import { redirect } from 'next/navigation'
 import { authenticate, clearSession, isAdmin, isStaff, setManagerPassword } from '../../lib/auth'
@@ -25,7 +26,7 @@ async function requireStaff() {
   if (!(await isStaff())) redirect('/admin')
 }
 
-export async function saveWelcome(data) {
+export async function saveWelcome(data) { return inPlace(async () => {
   await requireAdmin()
   const title=String(data.get('title')||'').trim(),subtitle=String(data.get('subtitle')||'').trim()
   const titleEn=String(data.get('titleEn')||'').trim(),subtitleEn=String(data.get('subtitleEn')||'').trim()
@@ -33,15 +34,15 @@ export async function saveWelcome(data) {
   if(title.length>160||subtitle.length>240||titleEn.length>160||subtitleEn.length>240||(titleEnabled&&!title)||(subtitleEnabled&&!subtitle))redirect(adminUrl('settings',{group:'welcome',error:'invalid'}))
   await database().execute('UPDATE settings SET welcome_title=?,welcome_subtitle=?,welcome_title_en=?,welcome_subtitle_en=?,welcome_title_enabled=?,welcome_subtitle_enabled=? WHERE id=1',[title,subtitle,titleEn,subtitleEn,titleEnabled,subtitleEnabled])
   redirect(adminUrl('settings',{group:'welcome',saved:'settings'}))
-}
+})}
 
 // The admin sets the manager's password; the manager has no way to change it.
-export async function saveManagerPassword(data) {
+export async function saveManagerPassword(data) { return inPlace(async () => {
   await requireAdmin()
   const password = data.get('password')
   const saved = password === data.get('confirm') && await setManagerPassword(password)
   redirect(adminUrl('settings',{group:'staff',...(saved ? {saved:'managerPassword'} : {error:'managerPassword'})}))
-}
+})}
 
 export async function login(data) {
   redirect((await authenticate(data.get('account'),data.get('password'))) ? '/admin' : '/admin?error=login')
@@ -52,7 +53,7 @@ export async function logout() {
   redirect('/admin')
 }
 
-export async function changeStatus(data) {
+export async function changeStatus(data) { return inPlace(async () => {
   await requireStaff()
   const id = data.get('id')
   const status = data.get('status')
@@ -76,10 +77,10 @@ export async function changeStatus(data) {
   })
   redirect(adminUrl('bookings', { ...(updated ? {saved:'booking'} : {error:'invalid'}), q:data.get('q'), status:data.get('filterStatus'),
     ...Object.fromEntries(['from','to','kind','sort','size','page'].map(key=>[key,data.get(key)])) }))
-}
+})}
 
 // Free-text note on a booking, for the admin only (deposits taken, special requests, old-system remarks).
-export async function saveBookingNote(data) {
+export async function saveBookingNote(data) { return inPlace(async () => {
   await requireStaff()
   const id = data.get('id')
   const note = String(data.get('note') || '').replace(/\r\n?/g,'\n').trim()
@@ -87,24 +88,24 @@ export async function saveBookingNote(data) {
   await database().execute('UPDATE bookings SET admin_note=? WHERE id=?',[note || null,id])
   redirect(adminUrl('bookings',{ saved:'note', view:id, q:data.get('q'), status:data.get('filterStatus'),
     ...Object.fromEntries(['from','to','madeFrom','madeTo','kind','sort','size','page','expand'].map(key=>[key,data.get(key)])) }))
-}
+})}
 
-export async function unlockPhone(data) {
+export async function unlockPhone(data) { return inPlace(async () => {
   await requireStaff()
   const phone=String(data.get('phone')||'')
   const blockedAt=String(data.get('blockedAt')||'')
   if (!/^\+?\d{8,15}$/.test(phone) || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(blockedAt)) redirect(adminUrl('blockedPhones',{error:'invalid'}))
   await database().execute('UPDATE booking_phone_guards SET duplicate_count=0,blocked_at=NULL,unlocked_at=UTC_TIMESTAMP() WHERE phone=? AND blocked_at=?',[phone,blockedAt])
   redirect(adminUrl('blockedPhones',{saved:'unlocked',q:phone}))
-}
+})}
 
-export async function saveSlipCheck(data) {
+export async function saveSlipCheck(data) { return inPlace(async () => {
   await requireAdmin()
   await database().execute('UPDATE settings SET slip_duplicate_check=? WHERE id=1',[data.get('slipDuplicateCheck') === 'on' ? 1 : 0])
   redirect(adminUrl('payment',{saved:'payment'}))
-}
+})}
 
-export async function savePaymentConfig(data) {
+export async function savePaymentConfig(data) { return inPlace(async () => {
   await requireAdmin()
   const recipient = String(data.get('recipient') || '').trim()
   const bankName = String(data.get('bankName') || '').trim()
@@ -128,18 +129,18 @@ export async function savePaymentConfig(data) {
   await ensureStorage(db)
   })}catch(error){if(error instanceof StorageError)redirect(adminUrl('payment',{error:'storage'}));throw error}
   redirect(adminUrl('payment',{saved:'payment'}))
-}
+})}
 
-export async function saveBookingPolicy(data) {
+export async function saveBookingPolicy(data) { return inPlace(async () => {
   await requireAdmin()
   const days=numberField(data,'noticeDays')
   const limit=numberField(data,'rescheduleLimit')
   if(!integer(days,0,365)||!integer(limit,0,255))redirect(adminUrl('bookingPolicy',{error:'invalid'}))
   await database().execute('UPDATE settings SET reschedule_notice_days=?,reschedule_limit=? WHERE id=1',[days,limit])
   redirect(adminUrl('bookingPolicy',{saved:'policy'}))
-}
+})}
 
-export async function addRescheduleBlackout(data) {
+export async function addRescheduleBlackout(data) { return inPlace(async () => {
   await requireAdmin()
   const label = String(data.get('label') || '').trim()
   const start = String(data.get('start') || '')
@@ -147,17 +148,17 @@ export async function addRescheduleBlackout(data) {
   if (!label || label.length > 120 || !isCalendarDate(start) || !isCalendarDate(end) || end < start) redirect(adminUrl('bookingPolicy',{error:'invalid'}))
   await database().execute('INSERT INTO reschedule_blackouts (label,start_date,end_date) VALUES (?,?,?)',[label,start,end])
   redirect(adminUrl('bookingPolicy',{saved:'policy'}))
-}
+})}
 
-export async function deleteRescheduleBlackout(data) {
+export async function deleteRescheduleBlackout(data) { return inPlace(async () => {
   await requireAdmin()
   const id = Number(data.get('id'))
   if (!integer(id,1,4294967295)) redirect(adminUrl('bookingPolicy',{error:'invalid'}))
   await database().execute('DELETE FROM reschedule_blackouts WHERE id=?',[id])
   redirect(adminUrl('bookingPolicy',{saved:'policy'}))
-}
+})}
 
-export async function saveSettings(data) {
+export async function saveSettings(data) { return inPlace(async () => {
   await requireAdmin()
   const mode = data.get('mode')
   const required = ['price','soloPrice'].map(field => numberField(data, field))
@@ -172,9 +173,9 @@ export async function saveSettings(data) {
     [mode,...required,...holiday],
   )
   redirect(adminUrl('pricing', { saved:'settings' }))
-}
+})}
 
-export async function saveWholeCampRates(data) {
+export async function saveWholeCampRates(data) { return inPlace(async () => {
   await requireAdmin()
   const fields = [{name:'maxGuests', max:wholeCampGuestLimit}, ...wholeCampRateFields]
   const columns = fields.map(({name}) => data.getAll(`wholeCamp-${name}`))
@@ -195,9 +196,9 @@ export async function saveWholeCampRates(data) {
   })
   await database().execute('UPDATE settings SET whole_camp_rates=? WHERE id=1',[JSON.stringify(rates)])
   redirect(adminUrl('pricing',{saved:'wholeCampRates'}))
-}
+})}
 
-export async function saveTentDiscount(data) {
+export async function saveTentDiscount(data) { return inPlace(async () => {
   await requireAdmin()
   const discount = numberField(data, 'tentDiscount')
   const guestLimit = numberField(data, 'guestLimit')
@@ -219,7 +220,7 @@ export async function saveTentDiscount(data) {
     return true
   })
   redirect(adminUrl('gear',{tab:'tents',...(updated ? {saved:'tentDiscount'} : {error:'invalid'})}))
-}
+})}
 
 function numberField(data, field) {
   const value = data.get(field)
@@ -231,7 +232,9 @@ function calendarFormUrl(data, params) {
   return adminUrl('calendar',{day:isCalendarDate(day) ? day : undefined,...params})
 }
 
-export async function saveCalendarPeriod(data) {
+export async function saveCalendarPeriod(data) { return inPlace(async () => {
+  // The "delete this period" button of the same form.
+  if (data.get('intent') === 'delete') return deleteCalendarPeriod(data)
   await requireAdmin()
   const id = numberField(data, 'periodId')
   const kind = data.get('kind')
@@ -267,9 +270,9 @@ export async function saveCalendarPeriod(data) {
     }
   })
   redirect(calendarFormUrl(data,error ? {error} : {saved:'calendar'}))
-}
+})}
 
-export async function deleteCalendarPeriod(data) {
+export async function deleteCalendarPeriod(data) { return inPlace(async () => {
   await requireAdmin()
   const id = numberField(data, 'periodId')
   if (!integer(id,1,4294967295)) redirect(calendarFormUrl(data,{error:'invalid'}))
@@ -278,9 +281,9 @@ export async function deleteCalendarPeriod(data) {
     await connection.execute('DELETE FROM camp_calendar WHERE id=?',[id])
   })
   redirect(calendarFormUrl(data,{saved:'calendar'}))
-}
+})}
 
-export async function saveGearOrder(data) {
+export async function saveGearOrder(data) { return inPlace(async () => {
   await requireAdmin()
   const tab = data.get('tab') === 'tents' ? 'tents' : 'equipment'
   let codes = null
@@ -294,9 +297,10 @@ export async function saveGearOrder(data) {
     }
   })
   redirect(adminUrl('gear',{tab,saved:'inventory'}))
-}
+})}
 
-export async function saveInventory(data) {
+// Saves one inventory row and answers with the list address to show next (with saved= or error=).
+async function saveInventoryRow(data) {
   await requireAdmin()
   const original = data.get('original')
   const code = String(data.get('code')).trim().toUpperCase()
@@ -330,18 +334,18 @@ export async function saveInventory(data) {
   let photo
   let mime
   if (storageId(file)) {
-    if (kind === 'plot') redirect(adminUrl(section, { ...filters, error:'photo' }))
+    if (kind === 'plot') return adminUrl(section, { ...filters, error:'photo' })
     photo = file
   }
   // Rooms send all photos at once: the order (existing + new) and the new files as 'photos'.
   const roomUploads = kind === 'room' ? data.getAll('photos').filter(storageId) : []
   const photoOrder = kind === 'room' && data.has('photoOrder') ? readPhotoOrder(data.get('photoOrder'),roomUploads.length) : null
-  if (kind === 'room' && data.has('photoOrder') && !photoOrder) redirect(adminUrl(section, { ...filters, error:'roomPhotoLimit' }))
+  if (kind === 'room' && data.has('photoOrder') && !photoOrder) return adminUrl(section, { ...filters, error:'roomPhotoLimit' })
   if (!codePattern.test(code) || code === wholeCampCode || (original && original !== code) ||
       !Object.hasOwn(allowedZones, kind) || !allowedZones[kind].includes(zone) ||
       !name || name.length > 120 || detail.length > 240 || !integer(price, 0, 100000) || !integer(stock, 0, 1000) ||
       !tiersValid || !roomGuestsValid) {
-    redirect(adminUrl(section, { ...filters, error:'invalid' }))
+    return adminUrl(section, { ...filters, error:'invalid' })
   }
 
   let result
@@ -409,10 +413,15 @@ export async function saveInventory(data) {
       return {saved:'inventory',tab:kind === 'gear' ? (tent ? 'tents' : 'equipment') : ''}
     })
   } catch (error) {
-    if(error instanceof StorageError)redirect(adminUrl(section,{...filters,error:'storage'}))
+    if(error instanceof StorageError)return adminUrl(section,{...filters,error:'storage'})
     if (error.code !== 'ER_DUP_ENTRY') throw error
     result = {error:'invalid'}
   }
   if (result.saved) await saveAdminTranslations([[name,String(data.get('nameEn') || '').slice(0,120)],[detail,String(data.get('detailEn') || '').slice(0,240)]])
-  redirect(adminUrl(section,{...filters,...result}))
+  return adminUrl(section,{...filters,...result})
+}
+
+// The form goes to the returned address itself, without scrolling, so the list stays where it was.
+export async function saveInventory(data) {
+  return await saveInventoryRow(data)
 }

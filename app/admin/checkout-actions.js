@@ -1,5 +1,6 @@
 'use server'
 
+import { inPlace } from '../../lib/in-place'
 import { redirect } from 'next/navigation'
 import { isAdmin, isStaff } from '../../lib/auth'
 import { today } from '../../lib/camp'
@@ -9,7 +10,7 @@ import { promptpayId } from '../../lib/promptpay'
 import { adminUrl } from './navigation'
 import { checkoutFilters, checkoutLodgingCodes, checkoutOccupancy, checkoutPosition, checkoutSettings } from './checkout-data'
 
-export async function saveCheckoutSettings(_state, form) {
+export async function saveCheckoutSettings(_state, form) { return inPlace(async () => {
   if (!(await isAdmin())) redirect('/admin')
   const rate = decimalUnits(form.get('rate'),2,maxRateSatang)
   const freePerGuest = decimalUnits(form.get('freePerGuest'),3,maxFreeUnitsMilli)
@@ -23,9 +24,9 @@ export async function saveCheckoutSettings(_state, form) {
      ON DUPLICATE KEY UPDATE electricity_rate=VALUES(electricity_rate),free_units_per_guest=VALUES(free_units_per_guest),
        promptpay=VALUES(promptpay)`,[rate,freePerGuest,promptpay])
   redirect(adminUrl('checkoutSettings',{saved:'checkoutSettings'}))
-}
+})}
 
-export async function saveCheckout(id, query, _state, form) {
+export async function saveCheckout(id, query, _state, form) { return inPlace(async () => {
   if (!(await isStaff())) redirect('/admin')
   if (typeof id !== 'string' || !/^[A-F0-9]{20}$/.test(id)) return { error:'ไม่พบรายการจอง' }
   const finishing = form.get('intent') === 'complete'
@@ -95,4 +96,4 @@ export async function saveCheckout(id, query, _state, form) {
   redirect(adminUrl('checkout',finishing
     ? { ...filters,status:'done',view:id,saved:'checkout' }
     : { ...filters,...checkoutPosition(query),view:id,saved:'checkoutDraft' }))
-}
+})}

@@ -33,9 +33,9 @@ export function RichText({source, className = '', empty = null}) {
         case 'ordered': return <ol key={index}>{block.items.map((item, i) => <li key={i}><Inline nodes={item}/></li>)}</ol>
         case 'quote': return <blockquote key={index}>{block.lines.map((line, i) => <p key={i}><Inline nodes={line}/></p>)}</blockquote>
         case 'rule': return <hr key={index}/>
+        // The image name stays as alt text only; it is not shown under the picture.
         case 'image': return <figure key={index}>
           <img src={block.src} alt={block.alt} loading="lazy" decoding="async"/>
-          {block.alt && <figcaption>{block.alt}</figcaption>}
         </figure>
         default: return <p key={index}>{block.lines.map((line, i) => <span key={i}>{i > 0 && <br/>}<Inline nodes={line}/></span>)}</p>
       }

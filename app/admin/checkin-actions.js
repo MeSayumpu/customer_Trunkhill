@@ -1,5 +1,6 @@
 'use server'
 
+import { inPlace } from '../../lib/in-place'
 import { redirect } from 'next/navigation'
 import { isStaff } from '../../lib/auth'
 import { today } from '../../lib/camp'
@@ -15,7 +16,7 @@ const whole = (value, max) => {
 // Check-in, or a later change to it before check-out: the guests who actually came, a note, and extra rental equipment.
 // Added equipment goes onto the booking (lines, total, stock) at the listed price × the nights still ahead, and its
 // amount is remembered as unpaid so the check-out bill collects it.
-export async function saveCheckin(id, query, _state, form) {
+export async function saveCheckin(id, query, _state, form) { return inPlace(async () => {
   if (!(await isStaff())) redirect('/admin')
   if (typeof id !== 'string' || !/^[A-F0-9]{20}$/.test(id)) return { error:'ไม่พบรายการจอง' }
   const guests = ['adults','children','seniors'].map(name => whole(form.get(name),checkinGuestMax))
@@ -73,4 +74,4 @@ export async function saveCheckin(id, query, _state, form) {
   })
   if (error) return { error }
   redirect(adminUrl('checkin',{ ...checkinFilters(query),...checkinPosition(query),view:id,saved:'checkin' }))
-}
+})}

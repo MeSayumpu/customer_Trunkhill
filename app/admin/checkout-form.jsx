@@ -2,8 +2,8 @@
 
 import { AdminIcon } from './admin-icon'
 
-import Link, { ActionForm } from '../pending-ui'
-import { useActionState, useEffect, useRef, useState } from 'react'
+import Link, { ActionForm, useInPlaceActionState } from '../pending-ui'
+import { useEffect, useRef, useState } from 'react'
 import { checkinUnpaid, checkoutChargeField, checkoutChargeFields, checkoutChargeTotals, decimalUnits, defaultLockGuests, electricityCharge, electricityFormulaKey, hasUnallocatedCheckoutCharges, lockGuestCount, maxExtraSatang, maxLockGuests, maxUnitsMilli, savedCheckoutCharges } from '../../lib/checkout-pricing'
 import { money } from '../../lib/pricing'
 import { adminUrl } from './navigation'
@@ -48,8 +48,8 @@ function CheckoutTotals({total, added = 0, guest = 0, discount = 0, electricity,
 }
 
 export function CheckoutForm({action, booking, lodging, savedFormula, currentFormula, qr, canCharge, review}) {
-  const [saveState, save, saving] = useActionState(action,null)
-  const [completeState, complete, completing] = useActionState(action,null)
+  const [saveState, save, saving] = useInPlaceActionState(action,null)
+  const [completeState, complete, completing] = useInPlaceActionState(action,null)
   const savedCharges = savedCheckoutCharges(booking)
   const savedLodging = booking.lodging_charges ? JSON.parse(booking.lodging_charges) : null
   const sites = lodging.length ? lodging : [{code:'',name:''}]
@@ -248,7 +248,7 @@ export function CheckoutForm({action, booking, lodging, savedFormula, currentFor
 }
 
 export function CheckoutSettingsForm({rate, freePerGuest, promptpay}) {
-  const [state, save, pending] = useActionState(saveCheckoutSettings,null)
+  const [state, save, pending] = useInPlaceActionState(saveCheckoutSettings,null)
   const [price, setPrice] = useState((rate / 100).toFixed(2))
   const [freeUnits, setFreeUnits] = useState(String(freePerGuest / 1000))
   const [recipient, setRecipient] = useState(promptpay ?? '')

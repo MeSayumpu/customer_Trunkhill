@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { changeStatus } from './actions'
 import { AdminIcon } from './admin-icon'
 import { money } from '../../lib/pricing'
@@ -8,6 +9,7 @@ import { money } from '../../lib/pricing'
 export function BookingStatusActions({booking,filters,page}) {
   const [status,setStatus]=useState(null)
   const [pending,startTransition]=useTransition()
+  const router=useRouter()
   const dialog=useRef(null),submitting=useRef(false)
   const titleId=useId(),descriptionId=useId()
   const cancel=status==='cancelled'
@@ -26,7 +28,9 @@ export function BookingStatusActions({booking,filters,page}) {
     submitting.current=true
     startTransition(async()=>{
       try {
-        await changeStatus(data)
+        // The action answers with the list address; it is opened in place so the list keeps its scroll position.
+        const next=await changeStatus(data)
+        if(typeof next==='string')router.replace(next,{scroll:false})
         dialog.current?.close()
         setStatus(null)
       } finally {submitting.current=false}

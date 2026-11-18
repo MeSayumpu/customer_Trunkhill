@@ -1,5 +1,5 @@
 import { AdminIcon } from './admin-icon'
-import { ActionForm } from '../pending-ui'
+import { ActionForm, AdminSearchForm } from '../pending-ui'
 import { isCalendarDate } from '../../lib/booking-dates'
 import { purgeScope, slipPurgeMinDays, slipPurgeWord } from './booking-backup-data'
 import { purgeSlips } from './backup-actions'
@@ -47,12 +47,12 @@ export async function BookingBackup({query}) {
         <li>ลบแล้วกู้คืนจากระบบไม่ได้ ต้องเปิดดูจากไฟล์สำรองเท่านั้น</li>
       </ul>
       {/* Checking first shows exactly what would go before anything is removed. */}
-      <form action="/admin#slip-purge" method="get" className="admin-edit-form blackout-form">
+      <AdminSearchForm className="admin-edit-form blackout-form">
         <input type="hidden" name="section" value="storage"/>
         <label>เช็กเอาต์ตั้งแต่<input name="purgeFrom" type="date" defaultValue={purgeFrom} required/></label>
         <label>เช็กเอาต์ถึง<input name="purgeTo" type="date" defaultValue={purgeTo} required/></label>
         <div className="admin-edit-footer"><button className="button secondary"><AdminIcon name="search"/>ตรวจจำนวนที่จะลบ</button></div>
-      </form>
+      </AdminSearchForm>
       {(purgeFrom || purgeTo) && !checking && <p className="notice error" role="alert">{purgeMessages.invalid}</p>}
       {scope && <div className="notice stack">
         <p><strong>ช่วงเช็กเอาต์ {purgeFrom} ถึง {purgeTo}</strong></p>

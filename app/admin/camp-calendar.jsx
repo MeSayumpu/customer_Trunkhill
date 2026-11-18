@@ -4,7 +4,7 @@ import { today } from '../../lib/camp'
 import { includesNight, isWeekend, nightlyRates, personPriceFor } from '../../lib/camp-calendar'
 import { database } from '../../lib/db'
 import { money } from '../../lib/pricing'
-import { deleteCalendarPeriod, saveCalendarPeriod } from './actions'
+import { saveCalendarPeriod } from './actions'
 import { adminUrl } from './navigation'
 import { ConfirmSubmit } from '../confirm-dialog'
 
@@ -30,7 +30,7 @@ function PeriodForm({period, day, kind = period?.kind}) {
     </>}
     <div className="actions">
       <button className="button">{period ? 'บันทึกการแก้ไข' : 'เพิ่มช่วง'}</button>
-      {period && <ConfirmSubmit className="button secondary admin-cancel" formAction={deleteCalendarPeriod} formNoValidate confirm={{
+      {period && <ConfirmSubmit className="button secondary admin-cancel" name="intent" value="delete" formNoValidate confirm={{
         title:'ลบช่วงนี้ออกจากปฏิทิน?',
         message:'วันในช่วงนี้จะกลับไปใช้ราคาและสถานะปกติทันที และกู้คืนช่วงนี้ไม่ได้',
         items:[`${period.label} · ${kinds[period.kind] ?? period.kind} · ${period.start_date} ถึง ${period.end_date}`],

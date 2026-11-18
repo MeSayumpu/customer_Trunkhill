@@ -1,7 +1,7 @@
 'use client'
 
-import { useActionState, useState } from 'react'
-import Link, { ActionForm } from '../pending-ui'
+import { useState } from 'react'
+import Link, { ActionForm, useInPlaceActionState } from '../pending-ui'
 import { money } from '../../lib/pricing'
 import { AdminIcon } from './admin-icon'
 
@@ -12,7 +12,7 @@ const gearTabs = [['tent','เต็นท์/ทาร์ป'],['gear','อุ�
 // Check-in form: actual guests, extra rental equipment (paid with the check-out bill), a note.
 // The same form stays usable after check-in, until check-out is confirmed, for equipment the guests ask for later.
 export function CheckinForm({action, booking, gear, nights, added, canCheckin, checkoutUrl, noteMax, guestMax, itemMax}) {
-  const [state, save, saving] = useActionState(action,null)
+  const [state, save, saving] = useInPlaceActionState(action,null)
   const [guests, setGuests] = useState(() => Object.fromEntries(guestFields.map(([key]) => [key,String(booking[key])])))
   const [picked, setPicked] = useState({})
   const [note, setNote] = useState(booking.checkin_note ?? '')
