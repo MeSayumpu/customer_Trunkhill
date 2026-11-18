@@ -1,6 +1,7 @@
 import {workbookStream} from '../../../lib/xlsx'
 import { isStaff } from '../../../lib/auth'
 import { checkinUnpaid, checkoutDue, extraCharge } from '../../../lib/checkout-pricing'
+import { formatDate } from '../../../lib/date-format'
 import { checkoutCursor, checkoutFilters, checkoutRows, checkoutStatuses, checkoutSummaries } from '../checkout-data'
 
 // Rows are read 500 at a time and leave as the file is written, so years of check-outs neither wait for thousands of
@@ -16,7 +17,7 @@ async function* excelBatches(filters, signal) {
     yield page.map(row => {
       const {lodging,rentals} = summaries.get(row.id)
       const extra = extraCharge(row) / 100, added = checkinUnpaid(row) / 100
-      return [row.reference||row.id,row.arrival,row.departure,lodging.join(', '),rentals.join(', '),row.guest,row.phone,
+      return [row.reference||row.id,formatDate(row.arrival),formatDate(row.departure),lodging.join(', '),rentals.join(', '),row.guest,row.phone,
         row.completed_at ? checkoutStatuses.done : checkoutStatuses.open,Number(row.total) - added,added,
         Number(row.electricity_amount ?? 0) / 100,(row.damage_amount ?? 0) / 100,(row.other_amount ?? 0) / 100,(row.guest_amount ?? 0) / 100,(row.discount_amount ?? 0) / 100,checkoutDue(row) / 100,Number(row.total) + extra]
     })

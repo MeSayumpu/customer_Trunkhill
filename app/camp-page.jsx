@@ -34,12 +34,8 @@ import { zoneFeatureIcon } from '../lib/zone-features'
 const thaiDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok' })
 const nextDay = value => new Date(Date.parse(value) + 86400000).toISOString().slice(0,10)
 const dayCount = (a,b) => (Date.parse(b) - Date.parse(a)) / 86400000
-const compactDateRange = (arrival,departure) => arrival.slice(0,7) === departure.slice(0,7)
-  ? Number(arrival.slice(-2)) + '–' + displayDate(departure)
-  // Same year: drop the first year so the range fits the search card on phones (30/11 – 3/12/2026).
-  : arrival.slice(0,4) === departure.slice(0,4)
-    ? displayDate(arrival).replace(/\/\d{4}$/, '') + ' – ' + displayDate(departure)
-    : displayDate(arrival) + ' – ' + displayDate(departure)
+// Both dates in full (dd/mm/yyyy), the same as everywhere else on the site.
+const compactDateRange = (arrival,departure) => displayDate(arrival) + ' – ' + displayDate(departure)
 
 function MapDialog({onClose,children}) {
   const {t} = useI18n()

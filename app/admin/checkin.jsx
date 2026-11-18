@@ -3,17 +3,18 @@ import Link, { AdminSearchForm } from '../pending-ui'
 import { today } from '../../lib/camp'
 import { money } from '../../lib/pricing'
 import { AdminDialog } from './admin-dialog'
-import { bookingItems, BookingItemsTable } from './booking-items'
+import { bookingItems, bookingLodgingGuests, BookingItemsTable } from './booking-items'
 import { saveCheckin } from './checkin-actions'
 import { checkinAdded, checkinCursor, checkinDetail, checkinFilters, checkinGear, checkinGuestMax, checkinItemMax, checkinNights, checkinNoteMax,
   checkinPageSize, checkinPosition, checkinRows, checkinStatuses } from './checkin-data'
 import { CheckinForm } from './checkin-form'
 import { checkoutSummaries } from './checkout-data'
 import { adminUrl } from './navigation'
+import { formatDate, formatDateTime } from '../../lib/date-format'
+import { DateField } from './date-field'
 
-const shortDate = value => value.split('-').reverse().join('/')
-const thaiDateTime = value => new Date(String(value).replace(' ','T') + 'Z')
-  .toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'short',timeStyle:'short'}) + ' น.'
+const shortDate = formatDate
+const thaiDateTime = formatDateTime
 const rentalsShown = 3
 
 async function CheckinDialog({booking, query}) {
@@ -21,16 +22,17 @@ async function CheckinDialog({booking, query}) {
   const nights = checkinNights(booking,date)
   const open = !booking.checked_out && booking.arrival <= date
   const [items, added, gear] = await Promise.all([bookingItems(booking.id),checkinAdded(booking.id),open ? checkinGear(nights) : []])
+  const guests = await bookingLodgingGuests(booking.id,items)
   return <AdminDialog title="Check-in" closeUrl={adminUrl('checkin',query)}>
     <dl className="admin-booking-detail checkout-guest">
       <div><dt>ชื่อผู้จอง</dt><dd>{booking.guest}</dd></div>
       <div><dt>เบอร์โทร</dt><dd>{booking.phone}</dd></div>
-      <div><dt>วันเข้าพัก – วันออก</dt><dd>{booking.arrival} → {booking.departure}</dd></div>
+      <div><dt>วันเข้าพัก – วันออก</dt><dd>{formatDate(booking.arrival)} → {formatDate(booking.departure)}</dd></div>
       <div><dt>รหัสจอง</dt><dd><code>{booking.reference || booking.id}</code></dd></div>
       {booking.checked_in_at && <div className="checkout-guest-count"><dt>เวลา Check-in</dt><dd><strong>{thaiDateTime(booking.checked_in_at)}</strong><br/>
         <small>จองไว้ ผู้ใหญ่ {booking.booked_adults} · เด็ก {booking.booked_children} · ผู้สูงอายุ {booking.booked_seniors}</small></dd></div>}
     </dl>
-    <div className="checkout-body"><BookingItemsTable items={items} label="รายการที่จอง"/></div>
+    <div className="checkout-body"><BookingItemsTable items={items} label="รายการที่จอง" guests={guests}/></div>
     <CheckinForm key={booking.id + ':' + added.length + ':' + (booking.checked_in_at || '')}
       action={saveCheckin.bind(null,booking.id,query)}
       booking={{ adults:booking.adults, children:booking.children, seniors:booking.seniors, checkin_note:booking.checkin_note,
@@ -59,8 +61,8 @@ export async function CheckinList({query}) {
   return <section className="panel stack admin-content checkout-list">
     <AdminSearchForm key={new URLSearchParams(filters).toString()} className="admin-filters checkout-filters">
       <input type="hidden" name="section" value="checkin"/>
-      <label>วันเช็กอินตั้งแต่<input type="date" name="from" defaultValue={filters.from}/></label>
-      <label>ถึงวันที่<input type="date" name="to" defaultValue={filters.to}/></label>
+      <label>วันเช็กอินตั้งแต่<DateField name="from" defaultValue={filters.from}/></label>
+      <label>ถึงวันที่<DateField name="to" defaultValue={filters.to}/></label>
       <label>ชื่อผู้จอง / เบอร์โทร / รหัสจอง<input name="q" defaultValue={filters.q} maxLength={120}/></label>
       <label>สถานะ<select name="status" defaultValue={filters.status}>
         {Object.entries(checkinStatuses).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
@@ -82,7 +84,7 @@ export async function CheckinList({query}) {
             <td data-label="จัดการ" className="co-action"><Link className="button secondary" scroll={false} href={adminUrl('checkin',{...current,view:row.id})}
               aria-label={(arrived ? 'ดู Check-in ของ ' : 'เปิด Check-in ของ ') + row.guest}>
               {arrived ? 'ดูรายละเอียด' : 'เปิด Check-in'}</Link></td>
-            <td data-label="วันที่" className="admin-booking-date co-date"><span className="co-date-wide"><strong>{row.arrival}</strong><br/><small>ออก {row.departure}</small></span>
+            <td data-label="วันที่" className="admin-booking-date co-date"><span className="co-date-wide"><strong>{formatDate(row.arrival)}</strong><br/><small>ออก {formatDate(row.departure)}</small></span>
               <span className="co-stay">เข้า <strong>{shortDate(row.arrival)}</strong> · ออก {shortDate(row.departure)} · {nights} คืน</span></td>
             <td data-label="ล็อก / ห้อง" className="co-lodging">{lodging.join(', ') || '—'}</td>
             <td data-label="อุปกรณ์" className={'co-rentals' + (rentals.length ? '' : ' co-empty')}>{rentals.length > 0 ? <ul title={rentals.join('\n')}>

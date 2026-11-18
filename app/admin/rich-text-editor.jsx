@@ -22,6 +22,18 @@ const tools = [
   ['เส้นคั่น','เส้นคั่น','block','---'],
 ]
 
+const numberedLine = /^\s*\d{1,4}[.)]\s+/
+// The number of the nearest numbered line above, 0 when a heading or divider comes first or there is none.
+function lastNumberBefore(text) {
+  const lines = text.split('\n')
+  for (let index = lines.length - 1; index >= 0; index--) {
+    const match = /^\s*(\d{1,4})[.)]\s/.exec(lines[index])
+    if (match) return Number(match[1])
+    if (/^(#{1,2}\s|\s*-{3,}\s*$)/.test(lines[index])) break
+  }
+  return 0
+}
+
 export function RichTextEditor({name, label, defaultValue = '', category, images: initialImages = [], maxLength = 10000}) {
   const confirm = useConfirm()
   const area = useRef(null)
@@ -50,12 +62,44 @@ export function RichTextEditor({name, label, defaultValue = '', category, images
     } else if (kind === 'line') {
       const lineStart = value.lastIndexOf('\n', start - 1) + 1
       const lineEnd = value.indexOf('\n', end) === -1 ? value.length : value.indexOf('\n', end)
-      const lines = value.slice(lineStart, lineEnd).split('\n').map(line => line.startsWith(before) ? line.slice(before.length) : before + line)
+      const picked = value.slice(lineStart, lineEnd).split('\n')
+      let lines
+      if (before === '1. ') {
+        // Numbered list: pressing the button on numbered lines takes the numbers off; otherwise each line gets the
+        // number after the last numbered line above it (2 after 1, …), or 1 when there is none.
+        if (picked.every(line => numberedLine.test(line))) lines = picked.map(line => line.replace(numberedLine, ''))
+        else {
+          let number = lastNumberBefore(value.slice(0, lineStart))
+          lines = picked.map(line => (number += 1) + '. ' + line.replace(numberedLine, ''))
+        }
+      } else lines = picked.map(line => line.startsWith(before) ? line.slice(before.length) : before + line)
       const block = lines.join('\n')
-      edit(value.slice(0, lineStart) + block + value.slice(lineEnd), lineStart, lineStart + block.length)
+      // With nothing selected the cursor goes to the end of the line, ready to type; a selection stays selected.
+      const blockEnd = lineStart + block.length - (block.endsWith('\r') ? 1 : 0)
+      edit(value.slice(0, lineStart) + block + value.slice(lineEnd), start === end ? blockEnd : lineStart, blockEnd)
     } else {
       insertBlock(before)
     }
+  }
+
+  // Enter at the end of a list line starts the next item: the next number, or another bullet. Enter on an item that
+  // is still empty takes its marker away, which ends the list.
+  function continueList(event) {
+    if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return
+    const element = area.current
+    const start = element.selectionStart
+    if (start !== element.selectionEnd) return
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1
+    const rest = value.slice(start).split('\n')[0]
+    if (rest.replace('\r', '')) return
+    const line = value.slice(lineStart, start)
+    const match = /^(\s*)(?:(\d{1,4})([.)])|([-•]))(\s+)(.*)$/.exec(line)
+    if (!match) return
+    event.preventDefault()
+    if (!match[6].trim()) { edit(value.slice(0, lineStart) + value.slice(start), lineStart); return }
+    const marker = match[2] ? (Number(match[2]) + 1) + match[3] : match[4]
+    const insert = '\n' + match[1] + marker + ' '
+    edit(value.slice(0, start) + insert + value.slice(start), start + insert.length)
   }
 
   function insertBlock(text) {
@@ -132,7 +176,7 @@ export function RichTextEditor({name, label, defaultValue = '', category, images
         </button>
         <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={upload}/>
       </div>
-      <textarea id={'rich-' + name} ref={area} name={name} rows="12" maxLength={maxLength} value={value} onChange={event => setValue(event.target.value)}/>
+      <textarea id={'rich-' + name} ref={area} name={name} rows="12" maxLength={maxLength} value={value} onChange={event => setValue(event.target.value)} onKeyDown={continueList}/>
       <small className="rich-editor-count">{value.length.toLocaleString('th-TH')} / {maxLength.toLocaleString('th-TH')} ตัวอักษร</small>
       {error && <p className="notice error" role="alert">{error}</p>}
       {images.length > 0 && <div className="rich-editor-images" aria-label="รูปที่แนบในหมวดนี้">

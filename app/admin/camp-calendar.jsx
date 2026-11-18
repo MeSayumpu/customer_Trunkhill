@@ -7,12 +7,15 @@ import { money } from '../../lib/pricing'
 import { saveCalendarPeriod } from './actions'
 import { adminUrl } from './navigation'
 import { ConfirmSubmit } from '../confirm-dialog'
+import { formatDate } from '../../lib/date-format'
+import { DateField } from './date-field'
 
 const kinds = { closed:'ปิดรับจอง', season:'ราคาตามช่วง', holiday:'วันหยุดพิเศษ' }
 const statuses = { ...kinds, weekend:'เสาร์–อาทิตย์', open:'วันปกติ' }
 const weekdays = ['อา','จ','อ','พ','พฤ','ศ','ส']
 const monthLabel = new Intl.DateTimeFormat('th-TH-u-ca-gregory',{month:'long',year:'numeric',timeZone:'UTC'})
-const dayLabel = new Intl.DateTimeFormat('th-TH-u-ca-gregory',{dateStyle:'full',timeZone:'UTC'})
+const weekdayName = new Intl.DateTimeFormat('th-TH',{weekday:'long',timeZone:'UTC'})
+const dayLabel = { format:date => weekdayName.format(date) + ' ' + formatDate(date.toISOString()) }
 const formatNumber = new Intl.NumberFormat('th-TH')
 
 function PeriodForm({period, day, kind = period?.kind}) {
@@ -21,8 +24,8 @@ function PeriodForm({period, day, kind = period?.kind}) {
     {day && <input type="hidden" name="calendarDay" value={day}/>}
     {period && <input type="hidden" name="periodId" value={period.id}/>}
     <label>ชื่อช่วง<input name="label" maxLength={120} defaultValue={period?.label} required/></label>
-    <label>ตั้งแต่คืนวันที่<input name="start" type="date" defaultValue={period?.start_date ?? day} required/></label>
-    <label>ถึงคืนวันที่ (รวมวันนี้)<input name="end" type="date" defaultValue={period?.end_date ?? day} required/></label>
+    <label>ตั้งแต่คืนวันที่<DateField name="start" defaultValue={period?.start_date ?? day} required/></label>
+    <label>ถึงคืนวันที่ (รวมวันนี้)<DateField name="end" defaultValue={period?.end_date ?? day} required/></label>
     {kind === 'season' && <>
       <label>ลานผู้ใหญ่ 1 คน (บาท/คืน)<input name="soloPrice" type="number" min="0" max="100000" defaultValue={period?.solo_person_price} required/></label>
       <label>ลานผู้ใหญ่ 2 คนขึ้นไป (บาท/คน/คืน)<input name="price" type="number" min="0" max="100000" defaultValue={period?.person_price} required/></label>
@@ -33,7 +36,7 @@ function PeriodForm({period, day, kind = period?.kind}) {
       {period && <ConfirmSubmit className="button secondary admin-cancel" name="intent" value="delete" formNoValidate confirm={{
         title:'ลบช่วงนี้ออกจากปฏิทิน?',
         message:'วันในช่วงนี้จะกลับไปใช้ราคาและสถานะปกติทันที และกู้คืนช่วงนี้ไม่ได้',
-        items:[`${period.label} · ${kinds[period.kind] ?? period.kind} · ${period.start_date} ถึง ${period.end_date}`],
+        items:[`${period.label} · ${kinds[period.kind] ?? period.kind} · ${formatDate(period.start_date)} ถึง ${formatDate(period.end_date)}`],
         confirmLabel:'ลบช่วงนี้',
       }}>ลบช่วงนี้</ConfirmSubmit>}
     </div>
@@ -153,7 +156,7 @@ export async function CampCalendar({query}) {
         <h3>ช่วงที่ครอบคลุมวันที่เลือก</h3>
         {!selectedPeriods.length && <p className="small muted">ยังไม่มีช่วงที่กำหนดสำหรับวันนี้</p>}
         {selectedPeriods.map(period => <details key={period.id}>
-          <summary><strong>{period.label}</strong><small>{kinds[period.kind]} · {period.start_date} – {period.end_date}</small></summary>
+          <summary><strong>{period.label}</strong><small>{kinds[period.kind]} · {formatDate(period.start_date)} – {formatDate(period.end_date)}</small></summary>
           <PeriodForm period={period} day={day}/>
         </details>)}
       </div>

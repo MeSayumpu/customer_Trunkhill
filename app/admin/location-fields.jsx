@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { locationLinks, parseCoordinates } from '../../lib/camp-contacts'
+import { isGoogleMapsLink, locationLinks, parseCoordinates } from '../../lib/camp-contacts'
 
 // Address + coordinates with a live Google Maps preview of what customers will see.
 export function LocationFields({initial,addressEn = '',invalid = []}) {
@@ -26,7 +26,9 @@ export function LocationFields({initial,addressEn = '',invalid = []}) {
       <label data-invalid={invalid.includes('mapUrl') || undefined}>ลิงก์ Google Maps สำหรับปุ่มเปิดแผนที่ <small>(ไม่บังคับ)</small>
         <input name="mapUrl" type="url" inputMode="url" maxLength={500} value={mapUrl} onChange={event => setMapUrl(event.target.value)}
           placeholder="https://maps.app.goo.gl/…" aria-invalid={invalid.includes('mapUrl') || undefined}/>
-        <small>เว้นว่างได้ ระบบจะสร้างลิงก์จากพิกัดให้</small>
+        <small>{mapUrl.trim() && !isGoogleMapsLink(mapUrl.trim())
+          ? 'ลิงก์นี้ไม่ใช่ Google Maps (เช่น Bing หรือลิงก์จาก Facebook) ปุ่มบนหน้าเว็บจะใช้พิกัดแทน ลบออก หรือวางลิงก์จากปุ่ม "แชร์" ในแอป Google Maps'
+          : 'เว้นว่างได้ ระบบจะสร้างลิงก์จากพิกัดให้'}</small>
       </label>
     </div>
     <div className="location-preview">

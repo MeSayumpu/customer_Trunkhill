@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import { rescheduleLimit, rescheduleNoteDefault, stayNights } from '../../lib/booking-dates'
 import { statuses } from '../../lib/pricing'
 import { displayDate, guestTypes } from '../booking-pickers'
+import { formatDateTime } from '../../lib/date-format'
 import { readCamp } from '../camp-request'
 import { PendingScreen } from '../pending-ui'
 import { CampHeader, MobileCampMenu, useCampDetails } from '../camp-navigation'
@@ -19,7 +20,7 @@ import { contactHref } from '../../lib/camp-contacts'
 const dateRange = ({arrival,departure}) => displayDate(arrival) + ' – ' + displayDate(departure)
 
 function BookingSummary({booking}) {
-  const {t,money,locale} = useI18n()
+  const {t,money} = useI18n()
   const status = booking.status === 'cancelled' ? 'ยกเลิกแล้ว' : booking.checked_out ? 'Check-out แล้ว' : booking.status === 'pending' && booking.payment_required
     ? (booking.payment_submitted ? 'รอตรวจสอบการชำระเงิน' : 'รอชำระเงิน') : statuses[booking.status]
   // Lines arrive as plots, rooms, then rentals in the rental menu's order (itemOrder in lib/rentals).
@@ -34,7 +35,7 @@ function BookingSummary({booking}) {
       <div className="booking-summary-code"><dt>{t('รหัสการจอง')}</dt><dd><code>{booking.reference||booking.id}</code></dd></div>
       <div><dt>{t('ชื่อผู้จอง')}</dt><dd>{booking.guest}</dd></div>
       <div><dt>{t('เบอร์โทรผู้จอง')}</dt><dd>{booking.phone}</dd></div>
-      <div><dt>{t('วันเวลาที่ทำรายการ')}</dt><dd>{booking.created_at ? new Date(booking.created_at.replace(' ','T')+'Z').toLocaleString(locale,{timeZone:'Asia/Bangkok'}) : '—'}</dd></div>
+      <div><dt>{t('วันเวลาที่ทำรายการ')}</dt><dd>{formatDateTime(booking.created_at) || '—'}</dd></div>
       <div><dt>{t('วันที่จองไว้')}</dt><dd>{dateRange(booking)} · {t('{n} คืน',{n:stayNights(booking.arrival,booking.departure)})}</dd></div>
       <div className="booking-summary-guests"><dt>{t('จำนวนผู้เข้าพัก')}</dt><dd>{t('{n} คน',{n:booking.adults + booking.children + booking.seniors})}<br/><small>{guests}</small></dd></div>
     </dl>

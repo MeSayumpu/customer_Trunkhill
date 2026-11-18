@@ -4,9 +4,9 @@ import { saveManagerPassword } from './actions'
 import { AdminIcon } from './admin-icon'
 import { adminSections } from './navigation'
 import { managerSections } from '../../lib/auth'
+import { formatDateTime } from '../../lib/date-format'
 
-const thaiDateTime = value => new Date(String(value).replace(' ','T') + 'Z')
-  .toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'}) + ' น.'
+const thaiDateTime = formatDateTime
 
 // The admin sets the manager's password here. The manager has no such page, and the admin's own password is not kept in the app.
 export async function StaffSettings() {

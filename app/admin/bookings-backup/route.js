@@ -1,4 +1,5 @@
 import { isAdmin } from '../../../lib/auth'
+import { formatDate, formatDateTime } from '../../../lib/date-format'
 import { database } from '../../../lib/db'
 import { isCalendarDate } from '../../../lib/booking-dates'
 import { effectiveStatus } from '../../../lib/payment-rules'
@@ -29,7 +30,7 @@ async function* files(from,to,signal) {
   while (!signal.aborted) {
     const [rows] = await database().execute(
       `SELECT b.id,br.reference,b.guest,b.phone,b.arrival,b.departure,b.adults,b.children,b.seniors,b.total,b.tent_discount,b.reschedule_count,b.admin_note,
-         DATE_ADD(b.created_at,INTERVAL 7 HOUR) AS made_at,DATE_ADD(p.submitted_at,INTERVAL 7 HOUR) AS slip_at,
+         b.created_at AS made_at,p.submitted_at AS slip_at,
          ${effectiveStatus} AS status,p.mime,(p.slip IS NOT NULL) AS has_slip,
          EXISTS (SELECT 1 FROM booking_checkouts c WHERE c.booking=b.id AND c.completed_at IS NOT NULL) AS checked_out
        ${joins} WHERE ${range} AND b.id>? ORDER BY b.id LIMIT 100`,[from,to,last])
@@ -54,8 +55,8 @@ async function* files(from,to,signal) {
           yield { name:slipName, content }
         } else { slipName = 'ไม่พบไฟล์'; missing++ }
       } else if (row.mime === slipArchivedMime) slipName = 'ลบออกจากระบบแล้ว ดูในไฟล์สำรองก่อนหน้า'
-      bookings.push(csv([name,row.id,row.guest,"'" + row.phone,row.arrival,row.departure,row.adults,row.children,row.seniors,row.total,row.tent_discount,
-        row.status === 'pending' && row.slip_at ? 'รอตรวจสลิป' : statuses[row.status],row.checked_out ? 'ใช่' : 'ไม่',row.reschedule_count,row.made_at,row.slip_at ?? '',slipName,row.admin_note ?? '']))
+      bookings.push(csv([name,row.id,row.guest,"'" + row.phone,formatDate(row.arrival),formatDate(row.departure),row.adults,row.children,row.seniors,row.total,row.tent_discount,
+        row.status === 'pending' && row.slip_at ? 'รอตรวจสลิป' : statuses[row.status],row.checked_out ? 'ใช่' : 'ไม่',row.reschedule_count,formatDateTime(row.made_at),formatDateTime(row.slip_at),slipName,row.admin_note ?? '']))
     }
   }
   yield { name:'bookings.csv', content:bookings.join('') }
@@ -64,7 +65,7 @@ async function* files(from,to,signal) {
     'Trunkhill Campfield - สำรองข้อมูลการจอง',
     `ช่วงวันเช็กเอาต์: ${from} ถึง ${to}`,
     `จำนวนการจอง: ${bookings.length - 1} รายการ · สลิป: ${slips} ไฟล์${missing ? ` · ไม่พบไฟล์สลิป ${missing} รายการ` : ''}`,
-    `สร้างเมื่อ: ${new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} (เวลาไทย)`,
+    `สร้างเมื่อ: ${formatDateTime(new Date())} (เวลาไทย)`,
     '',
     'bookings.csv       รายการจอง หนึ่งแถวต่อหนึ่งการจอง',
     'booking-items.csv  ล็อก ห้องพัก และอุปกรณ์ของแต่ละการจอง',

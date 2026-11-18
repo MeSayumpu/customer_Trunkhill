@@ -3,6 +3,7 @@ import { ActionForm, AdminSearchForm } from '../pending-ui'
 import { isCalendarDate } from '../../lib/booking-dates'
 import { purgeScope, slipPurgeMinDays, slipPurgeWord } from './booking-backup-data'
 import { purgeSlips } from './backup-actions'
+import { DateField } from './date-field'
 
 const messages = {
   invalid:'เลือกวันเริ่มและวันสิ้นสุดให้ครบ และวันเริ่มต้องไม่อยู่หลังวันสิ้นสุด',
@@ -29,8 +30,8 @@ export async function BookingBackup({query}) {
       {messages[query.backup] && <p className="notice error" role="alert">{messages[query.backup]}</p>}
       {/* A plain GET form: the browser saves the ZIP while this page stays open. */}
       <form action="/admin/bookings-backup" method="get" className="admin-edit-form blackout-form">
-        <label>เช็กเอาต์ตั้งแต่<input name="from" type="date" defaultValue={value('from')} required/></label>
-        <label>เช็กเอาต์ถึง<input name="to" type="date" defaultValue={value('to')} required/></label>
+        <label>เช็กเอาต์ตั้งแต่<DateField name="from" defaultValue={value('from')} required/></label>
+        <label>เช็กเอาต์ถึง<DateField name="to" defaultValue={value('to')} required/></label>
         <div className="admin-edit-footer"><button className="button"><AdminIcon name="download"/>ดาวน์โหลดไฟล์สำรอง</button></div>
       </form>
       <p className="small muted">ในไฟล์มี bookings.csv (รายการจอง), booking-items.csv (ล็อก ห้องพัก และอุปกรณ์) และโฟลเดอร์ slips ที่ตั้งชื่อสลิปตามรหัสจอง เปิดไฟล์ CSV ด้วย Excel ได้</p>
@@ -49,8 +50,8 @@ export async function BookingBackup({query}) {
       {/* Checking first shows exactly what would go before anything is removed. */}
       <AdminSearchForm className="admin-edit-form blackout-form">
         <input type="hidden" name="section" value="storage"/>
-        <label>เช็กเอาต์ตั้งแต่<input name="purgeFrom" type="date" defaultValue={purgeFrom} required/></label>
-        <label>เช็กเอาต์ถึง<input name="purgeTo" type="date" defaultValue={purgeTo} required/></label>
+        <label>เช็กเอาต์ตั้งแต่<DateField name="purgeFrom" defaultValue={purgeFrom} required/></label>
+        <label>เช็กเอาต์ถึง<DateField name="purgeTo" defaultValue={purgeTo} required/></label>
         <div className="admin-edit-footer"><button className="button secondary"><AdminIcon name="search"/>ตรวจจำนวนที่จะลบ</button></div>
       </AdminSearchForm>
       {(purgeFrom || purgeTo) && !checking && <p className="notice error" role="alert">{purgeMessages.invalid}</p>}

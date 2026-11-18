@@ -4,6 +4,7 @@ import {database} from '../../lib/db'
 import {guardPhone} from '../../lib/phone-guard'
 import {ActionForm,AdminSearchForm} from '../pending-ui'
 import {unlockPhone} from './actions'
+import {formatDateTime} from '../../lib/date-format'
 import {ConfirmSubmit} from '../confirm-dialog'
 
 export async function BlockedPhones({query}) {
@@ -31,7 +32,7 @@ export async function BlockedPhones({query}) {
     </tbody></table></div>
     <h3>รายการปฏิเสธสลิปซ้ำล่าสุด 50 รายการ</h3>
     <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>รหัสจอง</th><th>เบอร์โทร</th><th>เวลา (UTC)</th></tr></thead><tbody>
-      {events.map(row=><tr key={row.booking}><td>{row.booking}</td><td>{row.phone}</td><td>{row.created_at}</td></tr>)}
+      {events.map(row=><tr key={row.booking}><td>{row.booking}</td><td>{row.phone}</td><td>{formatDateTime(row.created_at)}</td></tr>)}
       {!events.length&&<tr><td colSpan={3}>ยังไม่มีประวัติ</td></tr>}
     </tbody></table></div>
   </section>

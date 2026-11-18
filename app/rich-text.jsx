@@ -30,7 +30,7 @@ export function RichText({source, className = '', empty = null}) {
           ? <h3 key={index}><Inline nodes={block.children}/></h3>
           : <h4 key={index}><Inline nodes={block.children}/></h4>
         case 'list': return <ul key={index}>{block.items.map((item, i) => <li key={i}><Inline nodes={item}/></li>)}</ul>
-        case 'ordered': return <ol key={index}>{block.items.map((item, i) => <li key={i}><Inline nodes={item}/></li>)}</ol>
+        case 'ordered': return <ol key={index} start={block.numbers?.[0]}>{block.items.map((item, i) => <li key={i} value={block.numbers?.[i]}><Inline nodes={item}/></li>)}</ol>
         case 'quote': return <blockquote key={index}>{block.lines.map((line, i) => <p key={i}><Inline nodes={line}/></p>)}</blockquote>
         case 'rule': return <hr key={index}/>
         // The image name stays as alt text only; it is not shown under the picture.

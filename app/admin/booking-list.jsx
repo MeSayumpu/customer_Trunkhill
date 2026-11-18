@@ -7,17 +7,18 @@ import { money, statuses } from '../../lib/pricing'
 import { adminUrl } from './navigation'
 import { BookingStatusActions } from './booking-status-actions'
 import { AdminDialog } from './admin-dialog'
-import { bookingItems, BookingItemsTable } from './booking-items'
+import { bookingItems, bookingLodgingGuests, BookingItemsTable } from './booking-items'
 import { RescheduleHistory } from '../booking/reschedule-history'
 import { bookingFilters, bookingStats, bookingRows, bookingExpansion, bookingSorts } from './booking-list-data'
 import { BookingFilters, BookingPageSize } from './booking-controls'
 import { AdminIcon } from './admin-icon'
 import { saveBookingNote } from './actions'
+import { formatDate, formatDateTime } from '../../lib/date-format'
 
 // Database times are UTC strings; shown in Thai time so the admin can match them with the time on the transfer slip.
-const thaiDateTime=value=>value?new Date(String(value).replace(' ','T')+'Z').toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'short',timeStyle:'short'})+' น.':'—'
+const thaiDateTime=value=>value?formatDateTime(value):'—'
 // Stay as one line for the phone card: 28/11/2026 – 29/11/2026 · 1 คืน
-const shortDate=value=>value.split('-').reverse().join('/')
+const shortDate=formatDate
 const filterStatuses={...statuses,review:'รอตรวจสลิป'}
 function Status({row}) {
   return <span className={'admin-status '+row.status}>{row.status==='pending' && row.payment_required
@@ -42,6 +43,7 @@ export async function BookingList({query}) {
     detail?bookingItems(detail.id):[],
     detail?database().execute('SELECT 1 FROM duplicate_slip_events WHERE booking=? LIMIT 1',[detail.id]):[[]],
   ])
+  const guests=detail&&items.length?await bookingLodgingGuests(detail.id,items):null
   const pageNumbers=[...new Set([1,...Array.from({length:5},(_,i)=>page+i-2).filter(n=>n>0&&n<=pages),pages])].sort((a,b)=>a-b)
   return <div className="stack booking-list-page">
     <div className="booking-stat-grid" aria-label="สรุปตามตัวกรองที่เลือก ไม่รวมค่าใช้จ่ายเพิ่มตอน Check-out" title="สรุปตามตัวกรองที่เลือก · ยอดยืนยันไม่รวมค่าใช้จ่ายเพิ่มตอน Check-out">
@@ -64,8 +66,8 @@ export async function BookingList({query}) {
           return <Fragment key={row.id}><tr data-expanded={open||undefined}>
             <td data-label="รหัสจอง" className="bk-code"><div className="admin-booking-id"><Link className="admin-expand-booking" href={adminUrl('bookings',{...current,expand:open?'':row.id})} scroll={false}
               aria-expanded={open} aria-label={(open?'ย่อ ':'ขยาย ')+row.id}>{open?'⌄':'›'}</Link><div><code>{row.reference||row.id}</code><small className={row.reschedule_count?'booking-moved':''}>เลื่อน {row.reschedule_count}/{policy.reschedule_limit} ครั้ง</small></div></div></td>
-            <td data-label="ผู้จอง" className="bk-guest"><strong>{row.guest}</strong><br/><small className="bk-phone">{row.phone==='-'?'':row.phone}</small><br/><span className="booking-made-at">จอง/โอนเงิน<strong>{thaiDateTime(row.created_at)}</strong></span></td>
-            <td data-label="เช็กอิน" className="admin-booking-date bk-in"><span className="bk-date">{row.arrival}</span><span className="bk-stay">{shortDate(row.arrival)} – {shortDate(row.departure)}<small className="bk-nights">{nights} คืน</small></span></td><td data-label="เช็กเอาต์" className="admin-booking-date bk-out">{row.departure}</td>
+            <td data-label="ผู้จอง" className="bk-guest"><strong>{row.guest}</strong><br/><small className="bk-phone">{row.phone==='-'?'':row.phone}</small><br/>{/* When the slip came in (the transfer), or when the booking was made if no slip has been sent yet. */}<span className="booking-made-at">{row.submitted_at?'โอนเงิน':'จอง'}<strong>{thaiDateTime(row.submitted_at||row.created_at)}</strong></span></td>
+            <td data-label="เช็กอิน" className="admin-booking-date bk-in"><span className="bk-date">{formatDate(row.arrival)}</span><span className="bk-stay">{shortDate(row.arrival)} – {shortDate(row.departure)}<small className="bk-nights">{nights} คืน</small></span></td><td data-label="เช็กเอาต์" className="admin-booking-date bk-out">{formatDate(row.departure)}</td>
             <td data-label="รายการ" className="bk-items"><div className="admin-item-badges">{Number(row.lodging_count)>0&&<span className="lodging">ลาน / ห้อง ({row.lodging_count})</span>}{row.item_count-row.lodging_count>0&&<span className="rental">อุปกรณ์ ({row.item_count-row.lodging_count})</span>}</div>{row.admin_note&&<p className="booking-note-line" title={row.admin_note}><AdminIcon name="note"/>{row.admin_note}</p>}</td>
             <td data-label="ยอดรวม" className="admin-amount bk-total"><strong>{money(row.total)}</strong></td><td data-label="สถานะ" className="bk-status"><Status row={row}/></td>
             <td data-label="จัดการ" className="bk-actions"><div className="actions admin-row-actions"><Link className="button secondary" href={adminUrl('bookings',{...current,expand:query.expand,view:row.id})} scroll={false}>ดูรายละเอียด</Link><StatusActions row={row} filters={filters} page={page}/></div></td>
@@ -93,12 +95,12 @@ export async function BookingList({query}) {
       </footer>
     </div>
     {detail&&<AdminDialog title="รายละเอียดการจอง" closeUrl={adminUrl('bookings',{...current,expand:query.expand})}>
-      <dl className="admin-booking-detail"><div><dt>รหัสจอง</dt><dd><code>{detail.reference||detail.id}</code></dd></div><div><dt>ผู้จอง</dt><dd>{detail.guest}</dd></div><div><dt>เบอร์โทร</dt><dd>{detail.phone}</dd></div><div><dt>วันเข้าพัก – วันออก</dt><dd>{detail.arrival} → {detail.departure}</dd></div><div><dt>สถานะ</dt><dd><Status row={detail}/></dd></div><div><dt>จำนวนครั้งที่เลื่อน</dt><dd>{detail.reschedule_count}/{policy.reschedule_limit} ครั้ง</dd></div></dl>
+      <dl className="admin-booking-detail"><div><dt>รหัสจอง</dt><dd><code>{detail.reference||detail.id}</code></dd></div><div><dt>ผู้จอง</dt><dd>{detail.guest}</dd></div><div><dt>เบอร์โทร</dt><dd>{detail.phone}</dd></div><div><dt>วันเข้าพัก – วันออก</dt><dd>{formatDate(detail.arrival)} → {formatDate(detail.departure)}</dd></div><div><dt>สถานะ</dt><dd><Status row={detail}/></dd></div><div><dt>จำนวนครั้งที่เลื่อน</dt><dd>{detail.reschedule_count}/{policy.reschedule_limit} ครั้ง</dd></div></dl>
       {/* What was booked and the amount to match against the slip, then the payment proof right under it. */}
       <section className="booking-detail-section">
         <h3>รายการที่จอง</h3>
         <div className="booking-detail-bill">
-          <BookingItemsTable items={items} label="รายการที่จองทั้งหมด"/>
+          <BookingItemsTable items={items} label="รายการที่จองทั้งหมด" guests={guests}/>
           {detail.tent_discount>0&&<div className="booking-detail-line discount"><span>ส่วนลดค่าเช่าเต็นท์</span><strong>−{money(detail.tent_discount)}</strong></div>}
           <div className="admin-detail-total"><span>ยอดรวมสุทธิ</span><strong>{money(detail.total)}</strong></div>
         </div>
@@ -106,7 +108,7 @@ export async function BookingList({query}) {
       <section className="booking-detail-section">
         <div className="booking-detail-head"><h3>การชำระเงิน</h3>{!!detail.has_slip&&<SlipDialog id={detail.id} mime={detail.slip_mime}/>}</div>
         {/* Right above the slip, so the admin can compare it with the time printed on the slip. */}
-        <p className="booking-time-field"><span>วันที่จอง (วันที่โอนเงิน)</span><strong>{thaiDateTime(detail.created_at)}</strong></p>
+        <p className="booking-time-field"><span>วันที่ส่งสลิป (โอนเงิน)</span><strong>{detail.submitted_at?thaiDateTime(detail.submitted_at):'ยังไม่ได้ส่งสลิป'}</strong></p>
         {/* Slip sent but its image was removed after a backup (storage page, step 2). */}
         {detail.slip_mime===slipArchivedMime&&<p className="notice">รูปสลิปของรายการนี้ถูกลบออกจากระบบหลังสำรองข้อมูลแล้ว เปิดดูได้จากไฟล์สำรองในโฟลเดอร์ slips ชื่อไฟล์ {detail.reference||detail.id}</p>}
         {detail.slip_mime?.startsWith('image/')&&<img loading="lazy" decoding="async" className="admin-slip-preview" src={'/admin/slip/'+detail.id} alt="สลิปการโอนของรายการนี้"/>}

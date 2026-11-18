@@ -1,4 +1,5 @@
 import { translate, formatMoney } from '../lib/i18n'
+import { formatDate } from '../lib/date-format'
 
 // Same look as the result card on the payment page (.payment-receipt in customer-ui.css): colours, font and order.
 const font = '"IBM Plex Sans Thai",system-ui,"Leelawadee UI",Tahoma,sans-serif'
@@ -19,7 +20,7 @@ export async function bookingReceiptFile(booking, i18n = {}){
   const lang=i18n.lang||'th'
   const t=(text,params)=>translate(lang,text,params)
   const money=value=>formatMoney(lang,value)
-  const date=value=>value.split('-').reverse().join('/')
+  const date=formatDate
   const nights=Math.round((Date.parse(booking.departure)-Date.parse(booking.arrival))/86400000)
   // The page font is declared with font-display:swap, so each weight is requested before drawing.
   await Promise.all([400,600,700].map(weight=>document.fonts.load(`${weight} 30px "IBM Plex Sans Thai"`,'กขค Abc 123'))).catch(()=>{})
@@ -56,9 +57,26 @@ export async function bookingReceiptFile(booking, i18n = {}){
 
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height
   const ctx=canvas.getContext('2d')
+  // Some phones (Safari on iPhone seen) measure Thai text in a canvas as if it had no width, so centred and
+  // right-aligned Thai lines start at the centre or the right edge and run off the card. The width is therefore taken
+  // from the page's own text layout (a hidden span in the same font), every line is drawn left-aligned from a start
+  // worked out here, and a line that is too long is narrowed here too instead of relying on fillText's maxWidth.
+  const measure=document.createElement('span')
+  measure.setAttribute('aria-hidden','true')
+  measure.style.cssText='position:fixed;left:-10000px;top:0;visibility:hidden;white-space:pre;pointer-events:none;-webkit-text-size-adjust:none;text-size-adjust:none'
+  document.body.append(measure)
+  const widthOf=(value,css,spacing)=>{
+    measure.style.font=css;measure.style.letterSpacing=spacing;measure.textContent=value
+    return Math.max(measure.getBoundingClientRect().width,ctx.measureText(value).width)
+  }
   const text=(value,x,baseline,{size=28,weight=400,fill=color.ink,align='center',max=right-left,spacing='0px'}={})=>{
-    ctx.font=`${weight} ${size}px ${font}`;ctx.fillStyle=fill;ctx.textAlign=align;ctx.letterSpacing=spacing
-    ctx.fillText(value,x,baseline,max)
+    value=String(value)
+    const css=`${weight} ${size}px ${font}`
+    ctx.font=css;ctx.fillStyle=fill;ctx.textAlign='left'
+    if('letterSpacing' in ctx)ctx.letterSpacing=spacing
+    const full=widthOf(value,css,spacing),scale=full>max?max/full:1,drawn=full*scale
+    const start=align==='center'?x-drawn/2:align==='right'?x-drawn:x
+    ctx.save();ctx.translate(start,baseline);ctx.scale(scale,1);ctx.fillText(value,0,0);ctx.restore()
   }
   const rule=lineY=>{ctx.strokeStyle=color.line;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(left,lineY);ctx.lineTo(right,lineY);ctx.stroke()}
 
@@ -116,6 +134,7 @@ export async function bookingReceiptFile(booking, i18n = {}){
   text(t('หลักฐานนี้ไม่ใช่การยืนยันว่าเงินเข้าบัญชีแล้ว'),center,at.note2,{size:23,fill:color.muted})
   text('Trunkhill Campfield'+(i18n.phone?' · '+i18n.phone:''),center,at.brand,{size:25,weight:600,fill:color.forest})
 
+  measure.remove()
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
   if(!blob)throw new Error('สร้างรูปไม่สำเร็จ')
   return new File([blob],`Trunkhill-${booking.reference||booking.id}.png`,{type:'image/png'})

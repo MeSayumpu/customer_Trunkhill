@@ -1,10 +1,11 @@
 'use client'
 import {displayDate} from '../booking-pickers'
+import {formatDateTime} from '../../lib/date-format'
 import {useI18n} from '../i18n'
 const state=value=>typeof value==='string'?JSON.parse(value):value
 // Each reschedule lists only what changed: the dates, plots or rooms that moved, and items added, removed or re-counted.
 export function RescheduleHistory({history=[],embedded=false}) {
- const {t,locale}=useI18n()
+ const {t}=useI18n()
  if(!history.length)return null
  const label=item=>`${t(item.name)} × ${item.quantity}`
  return <section className={embedded?"stack":"panel stack"}>{!embedded&&<h2>{t('ประวัติการเลื่อน')}</h2>}{history.map(row=>{
@@ -22,7 +23,7 @@ export function RescheduleHistory({history=[],embedded=false}) {
   const unchanged=!dateChanged&&!removed.length&&!added.length&&!recounted.length
   return <article className="notice stack reschedule-entry" key={row.revision}>
    <strong>{t('เลื่อนครั้งที่ {n}',{n:row.revision})}</strong>
-   <small>{new Date(String(row.created_at).replace(' ','T')+'Z').toLocaleString(locale,{timeZone:'Asia/Bangkok'})}</small>
+   <small>{formatDateTime(row.created_at)}</small>
    <dl className="reschedule-changes">
     {dateChanged&&<div><dt>{t('วันที่เข้าพัก')}</dt><dd><del>{dates(before)}</del><span aria-hidden="true"> → </span><ins>{dates(after)}</ins></dd></div>}
     {moved.map(([from,to])=><div key={from.code}><dt>{t('ย้าย')}</dt><dd><del>{label(from)}</del><span aria-hidden="true"> → </span><ins>{label(to)}</ins></dd></div>)}

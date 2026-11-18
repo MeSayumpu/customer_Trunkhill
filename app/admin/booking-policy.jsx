@@ -8,6 +8,7 @@ import {blackoutRange} from '../../lib/reschedule-blackout'
 import {campOptions} from '../../lib/camp-options'
 import {rescheduleNoteDefault} from '../../lib/booking-dates'
 import {saveRescheduleNote} from './camp-options-actions'
+import { DateField } from './date-field'
 export async function BookingPolicy(){
  const [[settings]]=await database().query('SELECT reschedule_notice_days,reschedule_limit FROM settings WHERE id=1')
  const notice=settings.reschedule_notice_days??rescheduleNotice
@@ -43,8 +44,8 @@ export async function BookingPolicy(){
   </ul> : <p className="muted">ยังไม่มีช่วงวันที่ห้ามเลื่อน</p>}
   <ActionForm action={addRescheduleBlackout} className="admin-edit-form blackout-form">
    <label>ชื่อช่วง<input name="label" maxLength={120} placeholder="เช่น Long Weekend ปีใหม่" required/></label>
-   <label>วันเริ่ม (คืนแรก)<input name="start" type="date" required/></label>
-   <label>วันสิ้นสุด (คืนสุดท้าย)<input name="end" type="date" required/></label>
+   <label>วันเริ่ม (คืนแรก)<DateField name="start" required/></label>
+   <label>วันสิ้นสุด (คืนสุดท้าย)<DateField name="end" required/></label>
    <div className="admin-edit-footer"><button className="button"><AdminIcon name="save"/>เพิ่มช่วงห้ามเลื่อน</button></div>
   </ActionForm>
  </section>

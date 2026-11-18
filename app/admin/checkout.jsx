@@ -11,8 +11,10 @@ import { saveCheckout } from './checkout-actions'
 import { checkoutCursor, checkoutDetail, checkoutFilters, checkoutPageSize, checkoutPosition, checkoutRows, checkoutSettings, checkoutStatuses, checkoutSummaries, pricingMode } from './checkout-data'
 import { CheckoutForm, CheckoutSettingsForm } from './checkout-form'
 import { adminUrl } from './navigation'
+import { formatDate, formatDateTime } from '../../lib/date-format'
+import { DateField } from './date-field'
 
-const shortDate = value => value.split('-').reverse().join('/')
+const shortDate = formatDate
 // Gear lines shown per booking in the list; the rest is counted, and the full list is in the Check-out dialog.
 const rentalsShown = 3
 
@@ -78,7 +80,7 @@ async function CheckoutDialog({booking, query, review}) {
     <dl className="admin-booking-detail checkout-guest">
       <div><dt>ชื่อผู้จอง</dt><dd>{booking.guest}</dd></div>
       <div><dt>เบอร์โทร</dt><dd>{booking.phone}</dd></div>
-      <div><dt>วันเข้าพัก – วันออก</dt><dd>{booking.arrival} → {booking.departure}</dd></div>
+      <div><dt>วันเข้าพัก – วันออก</dt><dd>{formatDate(booking.arrival)} → {formatDate(booking.departure)}</dd></div>
       <div><dt>รหัสจอง</dt><dd><code>{booking.reference||booking.id}</code></dd></div>
       <div className="checkout-guest-count"><dt>จำนวนผู้เข้าพัก</dt><dd><strong>{booking.guest_count} คน</strong>
         {booking.booked_adults != null && <span className="checkout-booked-guests"> · จองไว้ {booking.booked_adults + booking.booked_children + booking.booked_seniors} คน</span>}<br/>
@@ -109,8 +111,8 @@ export async function CheckoutList({query}) {
   return <section className="panel stack admin-content checkout-list">
     <AdminSearchForm key={exportQuery.toString()} className="admin-filters checkout-filters">
       <input type="hidden" name="section" value="checkout"/>
-      <label>วันเช็กอินตั้งแต่<input type="date" name="from" defaultValue={filters.from}/></label>
-      <label>ถึงวันที่<input type="date" name="to" defaultValue={filters.to}/></label>
+      <label>วันเช็กอินตั้งแต่<DateField name="from" defaultValue={filters.from}/></label>
+      <label>ถึงวันที่<DateField name="to" defaultValue={filters.to}/></label>
       <label>ชื่อผู้จอง / เบอร์โทร / รหัสจอง<input name="q" defaultValue={filters.q} maxLength={120}/></label>
       <label>ล็อก / ห้อง<input name="plot" defaultValue={filters.plot} placeholder="เช่น A02" maxLength={24}/></label>
       <label>สถานะ<select name="status" defaultValue={filters.status}>
@@ -132,7 +134,7 @@ export async function CheckoutList({query}) {
             <td data-label="จัดการ" className="co-action"><Link className="button secondary" scroll={false} href={adminUrl('checkout',{...current,view:row.id})}
               aria-label={(row.completed_at ? 'ดู Check-out ของ ' : 'เปิด Check-out ของ ') + row.guest}>
               {row.completed_at ? 'ดูรายละเอียด' : 'เปิด Check-out'}</Link></td>
-            <td data-label="วันที่" className="admin-booking-date co-date"><span className="co-date-wide"><strong>{row.departure}</strong><br/><small>เข้าพัก {row.arrival}</small></span>
+            <td data-label="วันที่" className="admin-booking-date co-date"><span className="co-date-wide"><strong>{formatDate(row.departure)}</strong><br/><small>เข้าพัก {formatDate(row.arrival)}</small></span>
               <span className="co-stay">ออก <strong>{shortDate(row.departure)}</strong> · เข้าพัก {shortDate(row.arrival)} · {nights} คืน</span></td>
             <td data-label="ล็อก / ห้อง" className="co-lodging">{lodging.join(', ') || '—'}</td>
             <td data-label="อุปกรณ์" className={'co-rentals' + (rentals.length ? '' : ' co-empty')}>{rentals.length > 0 ? <ul title={rentals.join('\n')}>

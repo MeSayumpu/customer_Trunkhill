@@ -8,7 +8,7 @@ import {campOptions} from '../../lib/camp-options'
 import {revalidatePath} from 'next/cache'
 import {facilityCategories,heroCategory} from '../../lib/camp-options'
 import {guestRateLineMax,guestRateLinesMax,guestTypeKeys,guestTypeTextMax,normalizeGuestRate} from '../../lib/guest-types'
-import {contactChannels,parseCoordinates,validContact,validLink} from '../../lib/camp-contacts'
+import {contactChannels,parseCoordinates,validContact,validLink,isGoogleMapsLink} from '../../lib/camp-contacts'
 import {trunkboxTextMax} from '../../lib/trunkbox-text'
 import {claimUpload,ensureStorage,lockStorage,storageId,StorageError} from '../../lib/storage'
 async function guard(){if(!await isAdmin())redirect('/admin')}
@@ -98,7 +98,7 @@ export async function saveLocation(data){ return inPlace(async () => {
   const address=String(data.get('address')||'').trim().slice(0,300)
   const raw=String(data.get('coords')||'').trim(),mapUrl=String(data.get('mapUrl')||'').trim()
   const point=raw?parseCoordinates(raw):null
-  const invalid=[...(raw&&!point?['coords']:[]),...(mapUrl.length>500||!validLink(mapUrl)?['mapUrl']:[])]
+  const invalid=[...(raw&&!point?['coords']:[]),...(mapUrl.length>500||!validLink(mapUrl)||(mapUrl&&!isGoogleMapsLink(mapUrl))?['mapUrl']:[])]
   if(invalid.length)redirect('/admin?'+new URLSearchParams({section:'settings',group:'contacts',error:'location',fields:invalid.join(',')}))
   await save('location',{address,coords:point?point.lat+', '+point.lng:'',mapUrl})
   await saveAdminTranslations([[address,String(data.get('addressEn')||'').slice(0,300)]]);revalidatePath('/');redirect('/admin?section=settings&group=contacts&saved=settings')

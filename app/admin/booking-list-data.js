@@ -45,9 +45,10 @@ function scope(filters,withPayment=false) {
   else if(status) {clauses.push(`b.status='pending' AND (${effectiveStatus})='pending'`+(status==='review'?' AND p.submitted_at IS NOT NULL':''));withPayment=true}
   if(from) {clauses.push('b.arrival>=?');values.push(from)}
   if(to) {clauses.push('b.arrival<=?');values.push(to)}
-  // created_at is stored in UTC; Thai days start 7 hours earlier.
-  if(madeFrom) {clauses.push('b.created_at>=DATE_SUB(?,INTERVAL 7 HOUR)');values.push(madeFrom+' 00:00:00')}
-  if(madeTo) {clauses.push('b.created_at<DATE_ADD(DATE_SUB(?,INTERVAL 7 HOUR),INTERVAL 1 DAY)');values.push(madeTo+' 00:00:00')}
+  // The day the slip was sent (the transfer), in Thai days; bookings with no slip yet are left out.
+  // submitted_at is stored in UTC; Thai days start 7 hours earlier.
+  if(madeFrom) {clauses.push('p.submitted_at>=DATE_SUB(?,INTERVAL 7 HOUR)');values.push(madeFrom+' 00:00:00');withPayment=true}
+  if(madeTo) {clauses.push('p.submitted_at<DATE_ADD(DATE_SUB(?,INTERVAL 7 HOUR),INTERVAL 1 DAY)');values.push(madeTo+' 00:00:00');withPayment=true}
   if(kind) clauses.push(`EXISTS (SELECT 1 FROM booking_lines l JOIN inventory i ON i.code=l.code WHERE l.booking=b.id AND ${kind==='rental'?'NOT ':''}${lodgingLine})`)
   const sql=(extra=[])=>{const all=[...clauses,...extra];return 'FROM bookings b'+search+(withPayment?' '+payments:'')+(all.length?' WHERE '+all.join(' AND '):'')}
   return {sql,values:[...found,...values]}

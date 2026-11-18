@@ -3,6 +3,7 @@ import { useState } from 'react'
 import Link, { AdminSearchForm } from '../pending-ui'
 import { adminUrl } from './navigation'
 import { AdminIcon } from './admin-icon'
+import { DateField } from './date-field'
 // The extra filters start open only when the admin has set one; the default check-in range alone keeps them folded.
 export function BookingFilters({filters,statuses,sorts,open:picked=false}) {
   const [open,setOpen]=useState(!!(picked||filters.madeFrom||filters.madeTo||filters.kind||filters.sort!=='newest'))
@@ -17,10 +18,10 @@ export function BookingFilters({filters,statuses,sorts,open:picked=false}) {
     </div>
     <div id="booking-extra-filters" className="booking-extra-filters" hidden={!open}>
       <div className="booking-filter-grid">
-        <label>เช็กอินตั้งแต่<input type="date" name="from" defaultValue={filters.from}/></label>
-        <label>เช็กอินถึง<input type="date" name="to" defaultValue={filters.to}/></label>
-        <label>วันที่จอง/โอนเงิน ตั้งแต่<input type="date" name="madeFrom" defaultValue={filters.madeFrom}/></label>
-        <label>วันที่จอง/โอนเงิน ถึง<input type="date" name="madeTo" defaultValue={filters.madeTo}/></label>
+        <label>เช็กอินตั้งแต่<DateField name="from" defaultValue={filters.from}/></label>
+        <label>เช็กอินถึง<DateField name="to" defaultValue={filters.to}/></label>
+        <label>วันที่ส่งสลิป (โอนเงิน) ตั้งแต่<DateField name="madeFrom" defaultValue={filters.madeFrom}/></label>
+        <label>วันที่ส่งสลิป (โอนเงิน) ถึง<DateField name="madeTo" defaultValue={filters.madeTo}/></label>
         <label>ประเภทรายการ<select name="kind" defaultValue={filters.kind}><option value="">ทั้งหมด (ลาน/ห้อง &amp; อุปกรณ์)</option><option value="lodging">มีลาน / ห้องพัก</option><option value="rental">มีอุปกรณ์ / บริการเสริม</option></select></label>
         <label>เรียงลำดับ<select name="sort" defaultValue={filters.sort}>{Object.entries(sorts).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
         <Link href={adminUrl('bookings')} className="button secondary">ล้างตัวกรองทั้งหมด</Link>

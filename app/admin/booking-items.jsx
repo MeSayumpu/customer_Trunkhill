@@ -1,5 +1,5 @@
 import { database } from '../../lib/db'
-import { money } from '../../lib/pricing'
+import { lodgingGuests, money } from '../../lib/pricing'
 import { itemOrder } from '../../lib/rentals'
 
 export const lodgingLine = `(i.kind = 'plot' OR (i.kind = 'room' AND NOT EXISTS (
@@ -27,14 +27,32 @@ export async function bookingItems(id) {
   })
 }
 
-export function BookingItemsTable({ items, label }) {
+const guestKinds = [['adults','ผู้ใหญ่'],['seniors','ผู้สูงอายุ'],['children','เด็ก']]
+export const guestText = counts => guestKinds.filter(([key]) => counts[key] > 0).map(([key,label]) => label + ' ' + counts[key] + ' คน').join(' · ')
+
+// Who was billed on each lock, the same split the check-out page shows (lodgingGuests): the guest counts as booked
+// (kept apart at check-in), and null when guests are not billed per lock (per-plot pricing, whole camp).
+export async function bookingLodgingGuests(id, items) {
+  const [[[booking]], [[settings]]] = await Promise.all([
+    database().execute(`SELECT COALESCE(ci.booked_adults,b.adults) AS adults,COALESCE(ci.booked_seniors,b.seniors) AS seniors,
+       COALESCE(ci.booked_children,b.children) AS children FROM bookings b LEFT JOIN booking_checkins ci ON ci.booking=b.id WHERE b.id=?`,[id]),
+    database().query('SELECT mode FROM settings WHERE id=1'),
+  ])
+  return booking ? lodgingGuests(items, booking, settings?.mode) : null
+}
+
+// guests: from bookingLodgingGuests, to show the guests of each lock under its name.
+export function BookingItemsTable({ items, label, guests }) {
+  const free = guests && guestText(guests.free)
   return <table className="admin-items-table" aria-label={label}>
     <thead><tr><th scope="col">รายการ</th><th scope="col">จำนวน / หน่วย</th><th scope="col">ยอดรายการ</th></tr></thead>
     <tbody>{items.map(item => <tr key={item.code}>
       <th scope="row">{item.name}{item.hosts.length > 0 && <small>{item.hosts.join(' · ')}</small>}
-        {item.room_adults != null && <small>ผู้เข้าพัก: ผู้ใหญ่ {item.room_adults} · ผู้สูงอายุ {item.room_seniors} · เด็ก {item.room_children}</small>}</th>
+        {item.room_adults != null && <small>ผู้เข้าพัก: ผู้ใหญ่ {item.room_adults} · ผู้สูงอายุ {item.room_seniors} · เด็ก {item.room_children}</small>}
+        {item.kind === 'plot' && guests?.byCode.has(item.code) && <small className="booking-item-guests">{guestText(guests.byCode.get(item.code)) || 'ไม่มีผู้ที่คิดค่าล็อก'}</small>}</th>
       <td>{item.quantity} {item.kind === "plot" ? "ล็อก" : item.kind === "room" ? "ห้อง" : item.is_tent ? "หลัง" : "ชิ้น"}</td><td><strong>{money(item.amount)}</strong></td>
     </tr>)}
+    {free && <tr className="booking-item-free"><th scope="row">ไม่คิดค่าล็อก<small>ไม่นับเป็นหน่วยไฟฟรี</small></th><td colSpan={2}>{free}</td></tr>}
     {!items.length && <tr><td colSpan={3}>ไม่มีรายการ</td></tr>}
     </tbody>
   </table>

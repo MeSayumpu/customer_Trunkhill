@@ -1,6 +1,7 @@
 import { isStaff } from '../../../lib/auth'
 import { bookingFilters, bookingRows, bookingStats } from '../booking-list-data'
 import { statuses } from '../../../lib/pricing'
+import { formatDate, formatDateTime } from '../../../lib/date-format'
 function csv(values) {
   return values.map(value=>{
     let text=String(value??'')
@@ -16,8 +17,8 @@ async function* rows(filters,total,signal) {
   for(let offset=0;offset<total && !signal.aborted;offset+=pageSize) {
     const page=await bookingRows(filters,offset,pageSize)
     if(!page.length) return
-    yield encoder.encode(page.map(row=>csv([row.reference||row.id,row.guest,"'"+row.phone,row.arrival,row.departure,row.total,
-      row.status==='pending' && row.submitted_at?'รอตรวจสลิป':statuses[row.status],row.reschedule_count,row.created_at,row.admin_note??''])).join(''))
+    yield encoder.encode(page.map(row=>csv([row.reference||row.id,row.guest,"'"+row.phone,formatDate(row.arrival),formatDate(row.departure),row.total,
+      row.status==='pending' && row.submitted_at?'รอตรวจสลิป':statuses[row.status],row.reschedule_count,formatDateTime(row.created_at),row.admin_note??''])).join(''))
   }
 }
 export async function GET(request) {

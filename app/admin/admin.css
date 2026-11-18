@@ -202,6 +202,9 @@
 .admin-ui .admin-items-table thead th { color:var(--ink); background:#f0f3eb; }
 .admin-ui .admin-items-table tbody th { color:var(--ink); background:transparent; white-space:normal; }
 .admin-ui .admin-items-table tbody th small { @apply ad:block ad:font-normal; }
+/* Guests billed on each lock, in the same blue as the check-out page. */
+.admin-ui .admin-items-table tbody th small.booking-item-guests { margin-top:2px; color:#17437e; font-weight:600; }
+.admin-ui .admin-items-table tr.booking-item-free :is(th,td) { color:#4f6475; font-size:13px; }
 .admin-ui .admin-items-table td:last-child,.admin-ui .admin-items-table th:last-child { @apply ad:text-right ad:whitespace-nowrap; }
 .admin-ui .admin-detail-total { @apply ad:p-2.5; background:#e4eee2; border-radius:8px; }
 .admin-ui .admin-booking-detail > div { padding:6px 8px; border-radius:8px; background:#f4f6ee; }

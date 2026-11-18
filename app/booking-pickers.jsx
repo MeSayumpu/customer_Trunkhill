@@ -1,4 +1,5 @@
 'use client'
+import { formatDate } from '../lib/date-format'
 
 import { CustomerIcon } from './customer-icon'
 
@@ -20,8 +21,7 @@ export const guestTypes = [
 
 export function displayDate(value) {
   if (!value) return 'เลือกวันที่'
-  const [year, month, date] = value.split('-')
-  return Number(date) + '/' + Number(month) + '/' + year
+  return formatDate(value)
 }
 
 export function DatePicker({ dialog, arrival, departure, today, onConfirm, fixedNights, bookingWindow }) {

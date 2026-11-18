@@ -30,6 +30,11 @@
   @apply ad:rounded-lg ad:border ad:border-solid ad:border-slate-200 ad:bg-white ad:px-3 ad:py-2 ad:text-sm ad:text-slate-800 ad:outline-none ad:transition-shadow ad:focus:border-emerald-600 ad:focus:ring-2 ad:focus:ring-emerald-100 ad:disabled:bg-slate-100;
 }
 .admin-ui input[type=checkbox],.admin-ui input[type=radio] { @apply ad:accent-emerald-700; }
+/* DateField (date-field.jsx): the visible text box shows dd/mm/yyyy, the real date input covers it invisibly. */
+.admin-ui .date-field { position:relative; display:block; min-width:0; }
+.admin-ui .date-field > .date-field-text { width:100%; cursor:pointer; }
+.admin-ui .date-field > input.date-field-input { position:absolute !important; inset:0 !important; width:100% !important; height:100% !important; min-width:0 !important; min-height:0 !important; margin:0 !important; padding:0 !important; border:0 !important; opacity:0 !important; cursor:pointer; -webkit-appearance:none; appearance:none; }
+.admin-ui .date-field:focus-within > .date-field-text { @apply ad:border-emerald-600 ad:ring-2 ad:ring-emerald-100; }
 .admin-ui input::placeholder,.admin-ui textarea::placeholder { @apply ad:text-slate-400; }
 .admin-ui .button { @apply ad:inline-flex ad:min-h-10 ad:items-center ad:justify-center ad:gap-2 ad:rounded-lg ad:border ad:border-solid ad:border-transparent ad:px-3 ad:py-2 ad:text-sm ad:font-semibold ad:text-white ad:no-underline ad:transition-colors ad:disabled:cursor-not-allowed ad:disabled:opacity-50; background:var(--green); }
 .admin-ui .button.secondary { @apply ad:border-slate-200 ad:bg-white ad:text-slate-700 ad:hover:bg-slate-50; }
