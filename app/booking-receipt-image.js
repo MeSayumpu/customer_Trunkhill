@@ -146,7 +146,23 @@ export function downloadReceiptFile(file){
   setTimeout(()=>URL.revokeObjectURL(url),10000)
 }
 
-// Phones that can hand an image to the system share sheet ("Save Image" puts it in the photo library, or send to LINE).
+// How this device can keep the image:
+//  'inapp'    the browser inside LINE, Facebook, Messenger, Instagram, TikTok and the like: they ignore downloads, so the
+//             image is shown to be pressed and saved (or captured);
+//  'share'    iPhone and iPad: the share sheet's "Save Image" puts it in Photos (a download would go to Files instead);
+//  'download' computers and Android browsers: a plain download (Android's share sheet has no "save" choice).
+export function receiptSaveMode(){
+  const agent=navigator.userAgent||''
+  if(/\bLine\/|FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|TikTok|musical_ly|Bytedance|MicroMessenger|KAKAOTALK|Twitter|Snapchat|; wv\)/i.test(agent))return 'inapp'
+  if(/iPhone|iPad|iPod/.test(agent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return 'share'
+  return 'download'
+}
+
 export function canShareReceipt(file){
-  try{return matchMedia('(pointer:coarse)').matches&&!!navigator.canShare?.({files:[file]})}catch{return false}
+  try{return !!navigator.canShare?.({files:[file]})}catch{return false}
+}
+
+// The image as a data: address: unlike a blob: one it stays valid and in-app browsers let it be pressed and saved.
+export function receiptDataUrl(file){
+  return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file)})
 }

@@ -4,7 +4,7 @@ import {prepareUploads} from '../upload-files'
 import { roomGuestText } from '../room-guest-picker'
 import Link, { PendingScreen } from '../pending-ui'
 import { useEffect, useState, useRef } from 'react'
-import {bookingReceiptFile,canShareReceipt,downloadReceiptFile} from '../booking-receipt-image'
+import {bookingReceiptFile,canShareReceipt,downloadReceiptFile,receiptDataUrl,receiptSaveMode} from '../booking-receipt-image'
 import { displayDate } from '../booking-pickers'
 import { PagedItems } from '../paged-items'
 import { CampLoader } from '../camp-loader'
@@ -41,28 +41,69 @@ export function PaymentScreen({id}) {
   const [showReceipt,setShowReceipt] = useState(false)
   useEffect(()=>{
     if(!receipt)return
-    const url=URL.createObjectURL(receipt);setReceiptUrl(url);return()=>URL.revokeObjectURL(url)
+    let current=true
+    receiptDataUrl(receipt).then(url=>{if(current)setReceiptUrl(url)},()=>{})
+    return()=>{current=false}
   },[receipt])
+  // Every way of saving ends, if it may not have worked, with the image itself on the page: it can be pressed and
+  // saved, or captured with a screenshot, in any browser. See receiptSaveMode for which device gets what.
   async function downloadReceipt(){
-    try{
-      const file=receipt||await bookingReceiptFile(booking,i18n)
-      if(!receipt)setReceipt(file)
-      if(canShareReceipt(file)){
-        try{await navigator.share({files:[file]});setDownloadMessage('')}
-        catch(error){
-          // Closing the share sheet is not a failure; anything else falls back to the image shown for long-press saving.
-          if(error?.name!=='AbortError'){setShowReceipt(true);setDownloadMessage('กดค้างที่รูปด้านล่าง แล้วเลือกบันทึกรูปภาพ')}
-        }
+    const mode=receiptSaveMode()
+    const fallback=message=>{setShowReceipt(true);setDownloadMessage(message)}
+    let file
+    try{file=receipt||await bookingReceiptFile(booking,i18n);if(!receipt)setReceipt(file)}
+    catch{fallback('สร้างรูปไม่สำเร็จ กรุณาแคปหน้าจอนี้เก็บไว้เป็นหลักฐานแทน');return}
+    if(mode==='inapp'){
+      // No download here: some of these browsers leave the page for the bare image, others do nothing.
+      fallback('แอปนี้อาจไม่ให้ดาวน์โหลด กดค้างที่รูปด้านล่างแล้วเลือกบันทึกรูป หรือแคปหน้าจอ')
+      return
+    }
+    if(mode==='share'&&canShareReceipt(file)){
+      try{await navigator.share({files:[file]});setDownloadMessage('');return}
+      catch(error){
+        if(error?.name==='AbortError')return
+        // The tap was used up while the image was drawn: a second tap shares at once, and the image is there meanwhile.
+        fallback('แตะปุ่มอีกครั้งเพื่อบันทึก หรือกดค้างที่รูปด้านล่างแล้วเลือกบันทึกลงในรูปภาพ')
         return
       }
-      downloadReceiptFile(file)
-      // Touch browsers without file sharing (some in-app browsers) often block downloads too, so the image is shown as well.
-      if(matchMedia('(pointer:coarse)').matches){setShowReceipt(true);setDownloadMessage('หากรูปไม่ถูกบันทึก กดค้างที่รูปด้านล่าง แล้วเลือกบันทึกรูปภาพ')}
-      else setDownloadMessage('')
-    }catch{setDownloadMessage('ดาวน์โหลดไม่สำเร็จ กรุณาลองอีกครั้ง')}
+    }
+    try{downloadReceiptFile(file)}catch{}
+    if(matchMedia('(pointer:coarse)').matches)fallback('บันทึกรูปลงเครื่องแล้ว (ดูในแอปรูปภาพหรือโฟลเดอร์ดาวน์โหลด) หากไม่พบ กดค้างที่รูปด้านล่างแล้วเลือกบันทึกรูป')
+    else setDownloadMessage('')
   }
   const [paymentMethod,setPaymentMethod] = useState('qr')
   const [copyMessage,setCopyMessage] = useState('')
+  // The payment QR, read once when it is shown, so a tap can hand it over at once (iPhone allows sharing only while the
+  // tap is fresh). Saved the same way as the booking proof: Photos on iPhone, a download elsewhere, and in LINE or
+  // Facebook (which block downloads) pressing the QR on the page.
+  const [qrFile,setQrFile] = useState(null)
+  const [qrMessage,setQrMessage] = useState('')
+  const showsQr = Boolean(booking?.recipient && !booking?.submitted && booking?.status !== 'cancelled')
+  async function readQr(){
+    const response=await fetch('/api/payment/qr',{cache:'no-store'})
+    if(!response.ok)throw new Error('qr')
+    const blob=await response.blob(),type=blob.type||'image/png'
+    const extension=type.includes('jpeg')?'jpg':type.includes('webp')?'webp':'png'
+    return new File([blob],'Trunkhill-QR.'+extension,{type})
+  }
+  useEffect(()=>{
+    if(!showsQr||qrFile)return
+    let current=true
+    readQr().then(file=>{if(current)setQrFile(file)},()=>{})
+    return()=>{current=false}
+  },[showsQr,qrFile])
+  async function saveQr(){
+    const mode=receiptSaveMode()
+    if(mode==='inapp'){setQrMessage('แอปนี้อาจไม่ให้ดาวน์โหลด กดค้างที่รูป QR ด้านบนแล้วเลือกบันทึกรูป หรือแคปหน้าจอ');return}
+    let file=qrFile
+    if(!file){try{file=await readQr();setQrFile(file)}catch{setQrMessage('โหลดรูป QR ไม่สำเร็จ กดค้างที่รูป QR ด้านบนแล้วเลือกบันทึกรูป หรือแคปหน้าจอ');return}}
+    if(mode==='share'&&canShareReceipt(file)){
+      try{await navigator.share({files:[file]});setQrMessage('');return}
+      catch(error){if(error?.name==='AbortError')return;setQrMessage('แตะปุ่มอีกครั้งเพื่อบันทึก หรือกดค้างที่รูป QR ด้านบนแล้วเลือกบันทึกลงในรูปภาพ');return}
+    }
+    try{downloadReceiptFile(file)}catch{}
+    setQrMessage(matchMedia('(pointer:coarse)').matches?'บันทึกรูป QR ลงเครื่องแล้ว (ดูในแอปรูปภาพหรือโฟลเดอร์ดาวน์โหลด) หากไม่พบ กดค้างที่รูป QR ด้านบนแล้วเลือกบันทึกรูป':'')
+  }
   const [cancelling,setCancelling] = useState(false)
   const {dialogs,...menuActions} = useCampDetails()
 
@@ -150,6 +191,8 @@ export function PaymentScreen({id}) {
     autoDownloaded.current=true
     bookingReceiptFile(booking,i18n).then(file=>{
       setReceipt(file)
+      // In-app browsers (LINE, Facebook…) block downloads: the image is on the page from the start, ready to be pressed.
+      if(receiptSaveMode()==='inapp'){setShowReceipt(true);setDownloadMessage('แอปนี้อาจไม่ให้ดาวน์โหลด กดค้างที่รูปด้านล่างแล้วเลือกบันทึกรูป หรือแคปหน้าจอ');return}
       // Computers still get the automatic download; phones save through the share sheet when the guest taps the button.
       if(!matchMedia('(pointer:coarse)').matches){downloadReceiptFile(file);sessionStorage.setItem(key,'1')}
     }).catch(()=>{})
@@ -236,8 +279,9 @@ export function PaymentScreen({id}) {
               </a>
               <div className="payment-qr-actions">
                 <a className="button secondary" href="/api/payment/qr" target="_blank" rel="noreferrer"><CustomerIcon name="expand"/> {t('ขยาย QR')}</a>
-                <a className="button secondary" href="/api/payment/qr" download="camp-payment-qr"><CustomerIcon name="download"/> {t('บันทึกรูป QR')}</a>
+                <button type="button" className="button secondary" onClick={saveQr}><CustomerIcon name="download"/> {t('บันทึกรูป QR')}</button>
               </div>
+              {qrMessage && <p role="status" className="small muted">{t(qrMessage)}</p>}
               <p className="small muted">{t('ใช้มือถือเครื่องเดียว: บันทึกรูป แล้วเลือกรูปจากแอปธนาคารเพื่อสแกน')}</p>
             </div>}
             {!booking.recipient && !expired && !cancelled && <p className="notice error">{t('แคมป์ยังไม่ได้ตั้งค่า QR รับเงิน')}</p>}
