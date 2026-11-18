@@ -492,6 +492,11 @@
 .admin-ui .tent-tier-example { padding:10px 12px; border:1px dashed #b9cdbf; border-radius:10px; background:#fff; font-size:.9rem; }
 .admin-ui .tent-tier-example ul { margin:6px 0; padding-left:18px; }
 .admin-ui .tent-tiers > * { grid-column:1 / -1; }
+.admin-ui .tent-scope, .admin-ui .tent-blocks { display:grid; gap:6px; padding-top:10px; border-top:1px solid #dfe8e1; }
+.admin-ui .tent-scope label.checkbox, .admin-ui .tent-blocks label.checkbox { align-items:flex-start; }
+.admin-ui .tent-scope label.checkbox small, .admin-ui .tent-blocks label.checkbox small { display:block; font-weight:400; }
+.admin-ui .tent-blocks p { margin:0; }
+.admin-ui .tent-blocks ul { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
 .admin-ui .room-guests > p { grid-column:1 / -1; }
 /* ---------- No-reschedule periods ---------- */
 .admin-ui .blackout-list { display:grid; gap:6px; margin:0; padding:0; list-style:none; }

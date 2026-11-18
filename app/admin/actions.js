@@ -10,6 +10,7 @@ import { codePattern, integer } from '../../lib/camp'
 import { adminUrl, inventorySections } from './navigation'
 import { liveAllocation, uploadMime } from '../../lib/payment-rules'
 import { isTent } from '../../lib/rentals'
+import { tentDiscountBlocks } from '../../lib/pricing'
 import { normalizeZoneFeatures, zoneFeatureGroups } from '../../lib/zone-features'
 import { readPhotoOrder, saveRoomPhotos } from '../../lib/room-photos'
 import { isCalendarDate } from '../../lib/booking-dates'
@@ -313,6 +314,9 @@ export async function saveInventory(data) {
     new Set((discountTiers || []).map(tier => tier[0])).size === discountTiers.length
   if (tiersValid) discountTiers.sort((a,b) => a[0] - b[0])
   const [discountGuestLimit,discount] = (tiersValid && discountTiers.at(-1)) || [0,0]
+  // Whether the model is discounted once per booking or per lock, and the models that get no discount when it is rented.
+  const discountScope = data.get('tentDiscountScope') === 'lock' ? 'lock' : 'booking'
+  const discountBlocks = [...new Set(data.getAll('tentDiscountBlock').filter(value => typeof value === 'string' && codePattern.test(value) && value !== code))]
   // Rooms: guests the price covers, the most adults + seniors the room takes, and the nightly charge per extra one.
   const roomGuests = kind === 'room' ? ['roomBaseGuests','roomMaxGuests','roomExtraGuestPrice'].map(name => numberField(data, name)) : [2,4,150]
   const roomGuestsValid = integer(roomGuests[0],1,20) && integer(roomGuests[1],roomGuests[0],20) && integer(roomGuests[2],0,100000)
@@ -365,11 +369,20 @@ export async function saveInventory(data) {
         plotFeatures = all ? null : JSON.stringify(picked)
       }
       const tent = kind === 'gear' && (data.has('rentalType') ? data.get('rentalType') === 'tents' : current ? isTent(current) : tab === 'tents')
-      const discountValues = tent ? [discount,discountGuestLimit,discountTiers.length ? JSON.stringify(discountTiers) : null] : [null,null,null]
+      let blocks = null
+      if (tent && discountBlocks.length) {
+        const [tents] = await connection.query("SELECT code,tent_discount_blocks FROM inventory WHERE kind='gear' AND is_tent=TRUE")
+        const known = new Map(tents.map(item => [item.code,tentDiscountBlocks(item)]))
+        const kept = discountBlocks.filter(item => known.has(item))
+        // One direction only: two models that take each other's discount away would leave a customer who rents both with none.
+        if (kept.some(item => known.get(item).includes(code))) return {error:'discountLoop'}
+        blocks = kept.length ? JSON.stringify(kept) : null
+      }
+      const discountValues = tent ? [discount,discountGuestLimit,discountTiers.length ? JSON.stringify(discountTiers) : null,discountScope,blocks] : [null,null,null,'booking',null]
       if (!current && !original) {
         await connection.execute(
-          `INSERT INTO inventory (code,kind,zone,name,detail,price,stock,active,is_tent,tent_discount_per_guest,tent_discount_guest_limit,tent_discount_tiers,plot_features,room_base_guests,room_max_guests,room_extra_guest_price)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          `INSERT INTO inventory (code,kind,zone,name,detail,price,stock,active,is_tent,tent_discount_per_guest,tent_discount_guest_limit,tent_discount_tiers,tent_discount_scope,tent_discount_blocks,plot_features,room_base_guests,room_max_guests,room_extra_guest_price)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           [code,kind,zone,name,detail,price,stock,active,tent,...discountValues,plotFeatures,...roomGuests],
         )
       } else {
@@ -381,7 +394,7 @@ export async function saveInventory(data) {
            ) nightly`, [code])
         if (stock < Number(peak)) return {error:'stock'}
         await connection.execute(
-          `UPDATE inventory SET zone=?,name=?,detail=?,price=?,stock=?,active=?,is_tent=?,tent_discount_per_guest=?,tent_discount_guest_limit=?,tent_discount_tiers=?,plot_features=?,room_base_guests=?,room_max_guests=?,room_extra_guest_price=? WHERE code=?`,
+          `UPDATE inventory SET zone=?,name=?,detail=?,price=?,stock=?,active=?,is_tent=?,tent_discount_per_guest=?,tent_discount_guest_limit=?,tent_discount_tiers=?,tent_discount_scope=?,tent_discount_blocks=?,plot_features=?,room_base_guests=?,room_max_guests=?,room_extra_guest_price=? WHERE code=?`,
           [zone,name,detail,price,stock,active,tent,...discountValues,plotFeatures,...roomGuests,code],
         )
       }

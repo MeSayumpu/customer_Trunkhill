@@ -197,7 +197,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
   ]
   const nights = ready ? dayCount(arrival,departure) : 0
   const pricing = ready ? stayPricing(selected,catalog.settings,totalGuests.adults,catalog.rates,
-    wholeCamp ? (tier ? catalog.wholeCampPrices[tier.maxGuests] : 0) : null, totalGuests.seniors) : null
+    wholeCamp ? (tier ? catalog.wholeCampPrices[tier.maxGuests] : 0) : null, totalGuests.seniors, rentalLines) : null
   // A plot needs an adult or a senior from the main guest picker; children alone cannot book one.
   const plotNeedsGrownUp = !wholeCamp && hosts.some(row => row.kind === 'plot') && guests.adults + guests.seniors < 1
   const total = pricing?.total ?? 0

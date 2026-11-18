@@ -4,8 +4,13 @@ import { useEffect, useRef } from 'react'
 
 // The loading screen normally lasts a moment. If it is still there after ten seconds the page change has stalled
 // (seen in a tab that had been left open for hours): the page is loaded again by itself, once. If that stalls too,
-// or the browser cannot remember that it already tried, a note with a "load again" button is shown instead of
+// or the browser cannot remember that it already tried, a note with a "load again" link is shown instead of
 // loading again and again.
+//
+// It only acts on an animation frame, that is, while the page is actually being drawn. React swaps the loading screen
+// for the page on an animation frame too, and a tab that is hidden or covered gets none: a page opened in the
+// background stays on its loading screen until someone looks at it, which is not a stall. When frames start again
+// React's swap, asked for earlier, runs first, and this check then finds the loading screen gone.
 //
 // The same check runs from two places because the loading screen reaches the browser in two ways:
 // - opened directly (address bar, reload): it arrives as plain HTML and React leaves it alone while the page is still
@@ -14,24 +19,29 @@ import { useEffect, useRef } from 'react'
 const key = 'trunkhill-loading-reload', waitMs = 10000, quietMs = 120000
 
 function rescue(root) {
-  const note = root.querySelector('.loading-rescue')
-  if (!root.isConnected || !note || !note.hidden) return
-  try {
-    const last = Number(sessionStorage.getItem(key)) || 0
-    if (Date.now() - last > quietMs) {
-      sessionStorage.setItem(key,String(Date.now()))
-      window.location.reload()
-      return
-    }
-  } catch {}
-  note.hidden = false
+  const stalled = () => { const note = root.querySelector('.loading-rescue'); return root.isConnected && note && note.hidden ? note : null }
+  if (!stalled()) return
+  requestAnimationFrame(() => {
+    const note = stalled()
+    if (!note) return
+    try {
+      const last = Number(sessionStorage.getItem(key)) || 0
+      if (Date.now() - last > quietMs) {
+        sessionStorage.setItem(key,String(Date.now()))
+        window.location.reload()
+        return
+      }
+    } catch {}
+    note.hidden = false
+  })
 }
 
 // Kept in step with rescue() above by hand: this copy must stand alone, because it runs before the page's own code.
-const inline = `(function(){var root=document.currentScript&&document.currentScript.parentNode;if(!root)return;setTimeout(function(){
-var note=root.querySelector('.loading-rescue');if(!root.isConnected||!note||!note.hidden)return;
+const inline = `(function(){var root=document.currentScript&&document.currentScript.parentNode;if(!root)return;
+function stalled(){var note=root.querySelector('.loading-rescue');return root.isConnected&&note&&note.hidden?note:null}
+setTimeout(function(){if(!stalled())return;requestAnimationFrame(function(){var note=stalled();if(!note)return;
 try{var last=Number(sessionStorage.getItem('${key}'))||0;if(Date.now()-last>${quietMs}){sessionStorage.setItem('${key}',String(Date.now()));location.reload();return}}catch(e){}
-note.hidden=false},${waitMs})})()`
+note.hidden=false})},${waitMs})})()`
 
 const text = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 

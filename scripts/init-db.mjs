@@ -29,6 +29,13 @@ async function initBase() {
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, label VARCHAR(120) NOT NULL, start_date DATE NOT NULL, end_date DATE NOT NULL,
     INDEX reschedule_blackouts_dates (start_date,end_date))`)
   await ensureColumns([['inventory','tent_discount_tiers','TEXT NULL']])
+  // How a tent model's discount is worked out: 'booking' = once for the whole booking (as it always was),
+  // 'lock' = for each lock it is rented with. tent_discount_blocks lists the item codes that get no discount
+  // when this item is rented with the same lock (JSON array).
+  await ensureColumns([
+    ['inventory','tent_discount_scope',"VARCHAR(10) NOT NULL DEFAULT 'booking'"],
+    ['inventory','tent_discount_blocks','TEXT NULL'],
+  ])
   // Rooms: guests covered by the price, the most adults + seniors a room takes, and the nightly charge per extra one.
   await ensureColumns([
     ['inventory','room_base_guests','TINYINT UNSIGNED NOT NULL DEFAULT 2'],

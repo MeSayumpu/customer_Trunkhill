@@ -21,7 +21,7 @@ import { RoomPhotosField } from './room-photos-field'
 import { PlotFeaturesField } from './plot-features-field'
 import { GearOrderForm } from './gear-order-form'
 import { TentDiscountTiersField } from './tent-discount-tiers-field'
-import { tentDiscountTiers } from '../../lib/pricing'
+import { discountPerLock, tentDiscountBlocks, tentDiscountTiers } from '../../lib/pricing'
 import { normalizeZoneFeatures, plotFeatureSelection } from '../../lib/zone-features'
 
 const pageSize = 30
@@ -75,6 +75,12 @@ async function InventoryForm({ row = {}, kind, q, zone, tab, closeUrl, position 
   ]
   const [featureRows] = kind !== 'gear' ? await database().query('SELECT zone,features FROM zone_details') : [[]]
   const zoneFeatures = Object.fromEntries(featureRows.map(item => [item.zone,normalizeZoneFeatures(item.features)]))
+  // The other tents and tarps: this one can take their discount away, and they can take this one's.
+  const [tentRows] = tent ? await database().execute(
+    `SELECT code,name,price,is_tent,tent_discount_per_guest,tent_discount_guest_limit,tent_discount_tiers,tent_discount_scope,tent_discount_blocks
+     FROM inventory WHERE kind='gear' AND is_tent=TRUE AND code<>? ORDER BY sort_order,code`,[row.code || '']) : [[]]
+  const otherTents = tentRows.map(item => ({ code:item.code, name:item.name, price:item.price, tiers:tentDiscountTiers(item),
+    scope:discountPerLock(item) ? 'lock' : 'booking', blocks:tentDiscountBlocks(item) }))
   return <ActionForm action={saveInventory} className="admin-edit-form inventory-edit-form">
     <input type="hidden" name="original" value={row.code || ''}/>
     <input type="hidden" name="kind" value={kind}/>
@@ -107,7 +113,8 @@ async function InventoryForm({ row = {}, kind, q, zone, tab, closeUrl, position 
       <label>รองรับสูงสุด (คน)<input name="roomMaxGuests" type="number" min="1" max="20" defaultValue={row.room_max_guests ?? 4} required/></label>
       <label>คนที่เกินจากผู้เข้าพักปกติ คิดเพิ่มคนละ (บาท/คืน)<input name="roomExtraGuestPrice" type="number" min="0" max="100000" defaultValue={row.room_extra_guest_price ?? 150} required/></label>
     </fieldset>}
-    {tent && <TentDiscountTiersField tiers={tentDiscountTiers(row)} price={row.price ?? 0}/>}
+    {tent && <TentDiscountTiersField tiers={tentDiscountTiers(row)} price={row.price ?? 0} code={row.code || ''}
+      scope={discountPerLock(row) ? 'lock' : 'booking'} blocks={tentDiscountBlocks(row)} others={otherTents}/>}
     {kind === 'room' && <fieldset className="inventory-edit-group inventory-edit-photo">
       <legend>รูปภาพห้อง</legend>
       <RoomPhotosField existing={roomPhotos} roomName={row.name || 'ห้องนี้'}/>
@@ -157,7 +164,7 @@ export async function InventoryList({ section, query }) {
     values.push(position.value)
   }
   const [rows] = await database().execute(
-    `SELECT code,zone,name,detail,price,stock,active,is_tent,tent_discount_per_guest,tent_discount_guest_limit,tent_discount_tiers,room_base_guests,room_max_guests,room_extra_guest_price,plot_features,
+    `SELECT code,zone,name,detail,price,stock,active,is_tent,tent_discount_per_guest,tent_discount_guest_limit,tent_discount_tiers,tent_discount_scope,tent_discount_blocks,room_base_guests,room_max_guests,room_extra_guest_price,plot_features,
        EXISTS(SELECT 1 FROM inventory_photos p WHERE p.code=inventory.code) AS has_photo
      FROM inventory WHERE ${clauses.join(' AND ')}
      ORDER BY code ${position.backwards ? 'DESC' : 'ASC'} LIMIT ?`,[...values,pageSize+1])
