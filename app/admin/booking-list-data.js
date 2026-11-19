@@ -24,6 +24,8 @@ export function bookingFilters(query) {
   }
 }
 const payments='LEFT JOIN booking_payments p ON p.booking=b.id'
+// A customer's added equipment whose slip waits for the admin.
+const addonReview="EXISTS (SELECT 1 FROM booking_addons x WHERE x.booking=b.id AND x.status='pending' AND x.submitted_at IS NOT NULL)"
 // Which bookings the filters keep, written so that years of bookings are not read to answer it:
 // - a search looks each field up through its own index and joins the matches in (an OR across columns of two tables
 //   makes the database read every booking ever made);
@@ -42,7 +44,9 @@ function scope(filters,withPayment=false) {
   }
   if(status==='confirmed') clauses.push("b.status='confirmed'")
   else if(status==='cancelled') {clauses.push(`b.status IN ('cancelled','pending') AND (${effectiveStatus})='cancelled'`);withPayment=true}
-  else if(status) {clauses.push(`b.status='pending' AND (${effectiveStatus})='pending'`+(status==='review'?' AND p.submitted_at IS NOT NULL':''));withPayment=true}
+  // Slips to check: a booking's own slip, or the slip of equipment added to it later (lib/booking-addons.js).
+  else if(status==='review') {clauses.push(`((b.status='pending' AND (${effectiveStatus})='pending' AND p.submitted_at IS NOT NULL) OR ${addonReview})`);withPayment=true}
+  else if(status) {clauses.push(`b.status='pending' AND (${effectiveStatus})='pending'`);withPayment=true}
   if(from) {clauses.push('b.arrival>=?');values.push(from)}
   if(to) {clauses.push('b.arrival<=?');values.push(to)}
   // The day the slip was sent (the transfer), in Thai days; bookings with no slip yet are left out.
@@ -60,8 +64,8 @@ export async function bookingStats(filters) {
   const [[[row]],[[review]]]=await Promise.all([
     database().execute(`SELECT COUNT(*) AS total,COALESCE(SUM(b.status='confirmed'),0) AS confirmed,
       COALESCE(SUM(CASE WHEN b.status='confirmed' THEN b.total ELSE 0 END),0) AS revenue ${kept.sql()}`,kept.values),
-    // Slips waiting to be checked: only bookings still pending can be among them.
-    database().execute(`SELECT COUNT(*) AS review ${waiting.sql(["b.status='pending'",`(${effectiveStatus})='pending'`,'p.submitted_at IS NOT NULL'])}`,waiting.values),
+    // Slips waiting to be checked: a pending booking's own slip, or the slip of equipment added to any booking.
+    database().execute(`SELECT COUNT(*) AS review ${waiting.sql([`((b.status='pending' AND (${effectiveStatus})='pending' AND p.submitted_at IS NOT NULL) OR ${addonReview})`])}`,waiting.values),
   ])
   return {...row,review:review.review}
 }
@@ -74,6 +78,7 @@ export async function bookingRows(filters,offset=0,limit=filters.size) {
     EXISTS (SELECT 1 FROM booking_checkouts c WHERE c.booking=b.id AND c.completed_at IS NOT NULL) AS checked_out,
     (SELECT COUNT(*) FROM booking_lines l WHERE l.booking=b.id) AS item_count,
     (SELECT COUNT(*) FROM booking_addons x WHERE x.booking=b.id AND x.status='pending' AND x.submitted_at IS NOT NULL) AS addon_review,
+    (SELECT COUNT(*) FROM booking_addons x WHERE x.booking=b.id AND x.status<>'cancelled') AS addon_count,
     (SELECT COUNT(*) FROM booking_lines l JOIN inventory i ON i.code=l.code WHERE l.booking=b.id AND ${lodgingLine}) AS lodging_count
     FROM (SELECT b.id ${kept.sql()} ORDER BY ${orders[filters.sort]} LIMIT ? OFFSET ?) page
     JOIN bookings b ON b.id=page.id ${payments} LEFT JOIN booking_references br ON br.booking=b.id

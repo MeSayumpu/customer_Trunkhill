@@ -92,7 +92,11 @@ export async function dashboardData(filters, current) {
       (SELECT COUNT(*) FROM bookings b LEFT JOIN booking_checkouts c ON c.booking=b.id WHERE b.status='confirmed' AND b.departure=? AND c.completed_at IS NULL) AS departures,
       (SELECT COALESCE(SUM(b.adults+b.children+b.seniors),0) FROM bookings b WHERE b.status='confirmed' AND b.arrival=?) AS guests`,[current,current,current]),
   ])
-  const stats = {total:Number(confirmed.total)+Number(pending[0].total),confirmed:Number(confirmed.total),pending:Number(pending[0].total),discount:confirmed.discount}
+  // Slips of equipment customers added to their bookings, waiting for the admin (any dates: they need checking now).
+  const [[addonReview]] = await db.query("SELECT COUNT(*) AS n FROM booking_addons WHERE status='pending' AND submitted_at IS NOT NULL")
+    .catch(error => { if (error?.code === 'ER_NO_SUCH_TABLE') return [[{n:0}]]; throw error })
+  const stats = {total:Number(confirmed.total)+Number(pending[0].total),confirmed:Number(confirmed.total),pending:Number(pending[0].total),discount:confirmed.discount,
+    addonReview:Number(addonReview.n)}
   const capacity = inventory.filter(i=>i.active).reduce((sum,i)=>sum+Number(i.stock),0)
   const openNights=Math.max(0,stayNights(from,to)+1-merged.reduce((sum,[a,b])=>sum+stayNights(a,b)+1,0))
   const used=usage.filter(i=>i.kind!=='gear').reduce((sum,i)=>sum+Number(i.used),0)

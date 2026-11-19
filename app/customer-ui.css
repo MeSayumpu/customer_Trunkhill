@@ -1095,3 +1095,34 @@
 .customer-ui .rental-photo-button:focus-visible { outline:2px solid var(--c-forest); outline-offset:2px; }
 .customer-ui .rental-photo-zoom { position:absolute; right:-4px; bottom:-4px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%;
   background:var(--c-surface); color:var(--c-forest); box-shadow:0 1px 3px rgb(0 0 0 / .18); font-size:.6rem; line-height:1; }
+
+/* Payment of added equipment (app/booking/booking-addon.jsx): short enough on a phone that the slip is near the QR. */
+.customer-ui .addon-payment { gap:12px; border-color:var(--c-forest-100); }
+.customer-ui .addon-payment h2 { margin:0; }
+.customer-ui .addon-payment-items { margin:-6px 0 0; }
+.customer-ui .addon-payment-bar { display:flex; align-items:stretch; gap:8px; }
+.customer-ui .addon-payment-bar > div { display:grid; gap:2px; flex:1; padding:10px 14px; border:1px solid #ead9b0; border-radius:14px; background:linear-gradient(135deg,#fbf3df,#f3e6c4); }
+.customer-ui .addon-payment-bar span { color:var(--c-muted); font-size:.8rem; }
+.customer-ui .addon-payment-bar strong { color:var(--c-forest); font-size:1.45rem; line-height:1.2; font-variant-numeric:tabular-nums; }
+.customer-ui .addon-payment-bar .addon-payment-clock { flex:0 0 auto; text-align:center; border-color:#f1dcae; background:#fdf4e3; }
+.customer-ui .addon-payment-bar .addon-payment-clock strong { color:#7a5200; }
+.customer-ui .addon-payment-step { display:flex; align-items:center; gap:8px; margin-top:4px; }
+.customer-ui .addon-step-number { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--c-forest); color:#fff; font-size:.8rem; font-weight:700; }
+.customer-ui .addon-payment-qr { display:grid; grid-template-columns:150px 1fr; align-items:center; gap:14px; padding:12px; border:1px solid var(--c-line); border-radius:14px; background:var(--c-surface-2); }
+.customer-ui .addon-payment-qr img { display:block; width:150px; height:auto; border-radius:10px; background:#fff; }
+.customer-ui .addon-payment-qr .stack { gap:4px; min-width:0; }
+.customer-ui .addon-payment-qr .button { margin-top:6px; }
+.customer-ui .addon-payment-bank { display:grid; gap:6px; padding:12px; border:1px solid var(--c-line); border-radius:14px; background:var(--c-surface-2); }
+.customer-ui .addon-payment-bank > span { color:var(--c-muted); font-size:.9rem; }
+.customer-ui .addon-payment-bank > div { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.customer-ui .addon-payment-bank strong { font-size:1.3rem; letter-spacing:.05em; font-variant-numeric:tabular-nums; }
+.customer-ui .addon-slip-pick { position:relative; display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; border:1.5px dashed var(--c-line-strong); border-radius:14px; cursor:pointer; }
+.customer-ui .addon-slip-pick:hover { border-color:var(--c-forest); background:var(--c-forest-50); }
+.customer-ui .addon-slip-pick:focus-within { outline:2px solid var(--c-forest); outline-offset:3px; }
+.customer-ui .addon-slip-pick .small { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+.customer-ui .addon-slip-preview { max-height:160px; width:auto; max-width:100%; justify-self:start; border-radius:10px; border:1px solid var(--c-line); }
+.customer-ui .addon-payment-cancel { justify-self:center; font-size:.9rem; }
+@media (max-width:360px) { .customer-ui .addon-payment-qr { grid-template-columns:1fr; justify-items:center; text-align:center; } }
+.customer-ui .addon-sent { justify-items:center; text-align:center; }
+.customer-ui .addon-sent .payment-check { position:static; }
+.customer-ui .addon-payment-qr .stack .button { margin-top:4px; }

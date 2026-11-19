@@ -33,7 +33,8 @@ export async function bookingReceiptFile(booking, i18n = {}){
     [t('วันเข้าพัก'),date(booking.arrival)],
     [t('วันออก'),date(booking.departure)+' · '+t('{n} คืน',{n:nights})],
   ]
-  const items=booking.items.slice(0,maxItems).map(item=>[`${t(item.name)} × ${item.quantity}`,item.amount==null?'':money(item.amount)])
+  // item.added marks equipment added after the booking was made: drawn with a "เพิ่ม" tag (app/booking/booking-addon.jsx).
+  const items=booking.items.slice(0,maxItems).map(item=>[t(item.name)+(item.quantity==null?'':` × ${item.quantity}`),item.amount==null?'':money(item.amount),!!item.added])
   const more=booking.items.length-items.length
 
   // Vertical layout first, so the card is exactly as tall as its content.
@@ -117,9 +118,19 @@ export async function bookingReceiptFile(booking, i18n = {}){
   })
 
   text(t('รายการที่จอง'),left,at.itemsTitle,{size:29,weight:700,align:'left'})
-  items.forEach(([label,amount],index)=>{
+  items.forEach(([label,amount,added],index)=>{
     const baseline=at.items+index*rowH+38
-    text(label,left,baseline,{size:27,align:'left',max:amount?560:right-left})
+    let start=left
+    if(added){
+      // Pale green pill with the word "เพิ่ม", then the item in forest green.
+      const tag=t('เพิ่ม'),tagCss=`700 21px ${font}`
+      ctx.font=tagCss
+      const tagW=widthOf(tag,tagCss,'0px')+26
+      roundRect(ctx,left,baseline-28,tagW,36,18);ctx.fillStyle=color.forest50;ctx.fill();ctx.strokeStyle=color.forest;ctx.lineWidth=1.5;ctx.stroke()
+      text(tag,left+13,baseline-3,{size:21,weight:700,fill:color.forest,align:'left',max:tagW})
+      start=left+tagW+12
+    }
+    text(label,start,baseline,{size:27,align:'left',weight:added?600:400,fill:added?color.forest:color.ink,max:(amount?560:right-left)-(start-left)})
     if(amount)text(amount,right,baseline,{size:27,align:'right',max:220})
     if(index<items.length-1||more>0)rule(at.items+(index+1)*rowH)
   })

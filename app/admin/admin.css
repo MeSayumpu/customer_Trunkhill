@@ -193,6 +193,12 @@
 .admin-ui .admin-item-badges span { padding:2px 8px; border-radius:6px; font-size:.79rem; font-weight:750; }
 .admin-ui .admin-item-badges .lodging,.admin-ui .admin-item-group.lodging h3 { background:#dcece0; color:#204936; }
 .admin-ui .admin-item-badges .rental,.admin-ui .admin-item-group.rental h3 { background:#e1edf1; color:#224d59; }
+/* Equipment the customer or admin added after booking: amber while its slip waits for the admin, green once it is on. */
+.admin-ui .admin-item-badges .addon-review { background:#fdf0d5; color:#7a5200; }
+.admin-ui .admin-item-badges .addon-added { background:#e6f1e3; color:#2d5a2a; }
+.admin-ui .dashboard-addon-review { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#fdf0d5; color:#7a5200; border-color:#f1dcae; }
+.admin-ui .dashboard-addon-review .text-button { margin-inline-start:auto; }
+.admin-ui .booking-item-added { display:inline-block; margin-inline-start:6px; padding:1px 7px; border-radius:999px; background:#e6f1e3; color:#2d5a2a; font-size:.74rem; font-weight:750; vertical-align:middle; }
 .admin-ui .admin-expanded-row > td { padding:12px 18px; background:#f4f6ee; }
 .admin-ui .admin-detail-total { @apply ad:flex ad:justify-between ad:items-center ad:gap-2; }
 .admin-ui .admin-item-group { @apply ad:overflow-hidden; border:1px solid var(--border); border-radius:8px; background:var(--white); }

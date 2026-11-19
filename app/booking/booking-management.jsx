@@ -2,7 +2,7 @@
 import { CustomerIcon } from '../customer-icon'
 
 import { BookingEditor } from './booking-editor'
-import { AddonEditor, BookingAddons } from './booking-addon'
+import { AddonEditor, AddonPaymentPanel, BookingAddons } from './booking-addon'
 import { PageHero } from '../page-hero'
 import { RescheduleHistory } from './reschedule-history'
 
@@ -65,6 +65,8 @@ export function BookingManagement() {
   const [message,setMessage]=useState('')
   const [editing,setEditing]=useState(false)
   const [adding,setAdding]=useState(false)
+  // Set when a slip for added equipment was refused as a duplicate (lib/booking-addons.js submitAddonSlip).
+  const [addonNotice,setAddonNotice]=useState(null)
   useEffect(()=>{window.scrollTo({top:0,behavior:'instant'})},[editing,adding,booking?.id,message])
   const {dialogs,...menuActions}=useCampDetails()
   async function search(event) {
@@ -102,8 +104,16 @@ export function BookingManagement() {
       {booking&&<>
 
         {message&&<p className="notice" role="status">{t(message)}</p>}
+        {/* Added equipment waiting for its slip comes first: it runs against the clock. */}
+        {addonNotice&&<section className="notice error stack" role="alert">
+          <strong>{t('ปฏิเสธรายการเพิ่มอุปกรณ์: พบไฟล์สลิปซ้ำ')}</strong>
+          <p>{t('ระบบคืนอุปกรณ์ที่กันไว้แล้ว หากโอนเงินแล้ว กรุณาติดต่อแคมป์พร้อมสลิปที่ถูกต้อง')}</p>
+          {addonNotice.blocked&&<p>{t('เบอร์โทรนี้ส่งสลิปซ้ำเกิน 3 ครั้ง จึงถูกบล็อกการจอง กรุณาติดต่อแคมป์เพื่อขอปลดล็อก')}</p>}
+          <button className="button secondary" type="button" onClick={menuActions.onCampInfo}>{t('ติดต่อแคมป์')}</button>
+        </section>}
+        <AddonPaymentPanel booking={booking} phone={phone} onChanged={value=>{setBooking(value);setMessage('');setAddonNotice(value.addon_notice?{blocked:!!value.phone_blocked}:null)}}/>
         <BookingSummary booking={booking}/>
-        <BookingAddons booking={booking} phone={phone} onChanged={value=>{setBooking(value);setMessage(value.addons?.some(row=>row.status==='pending'&&row.submitted_at)?'ส่งสลิปแล้ว แคมป์จะตรวจสอบยอดที่โอนเพิ่ม':'')}}/>
+        <BookingAddons booking={booking}/>
         <RescheduleHistory history={booking.history}/>
         {booking.status==='cancelled'&&<section className="panel stack" aria-label={t('ติดต่อแอดมินเรื่องการยกเลิก')}>
           <h2>{t('ติดต่อแอดมิน')}</h2>
@@ -115,7 +125,7 @@ export function BookingManagement() {
           <div className="actions">
             {booking.status!=='cancelled'&&!booking.checked_out&&<button type="button" className="button secondary" disabled={!!booking.addon_block} aria-describedby={booking.addon_block?'booking-addon-block':undefined} onClick={()=>{setAdding(true);setMessage('')}}><CustomerIcon name="gear"/> {t('เพิ่มอุปกรณ์')}</button>}
             {booking.status!=='cancelled'&&<button type="button" className="button" disabled={!!booking.reschedule_block} aria-describedby={booking.reschedule_block?'booking-edit-block':undefined} onClick={()=>{setEditing(true);setMessage('')}}>{t('เลื่อน / แก้ไขการจอง')}</button>}
-            <button type="button" className="button secondary" onClick={()=>{setBooking(null);setPhone('');setMessage('');setError('')}}>{t('ค้นหาอีกครั้ง')}</button>
+            <button type="button" className="button secondary" onClick={()=>{setBooking(null);setPhone('');setMessage('');setError('');setAddonNotice(null)}}>{t('ค้นหาอีกครั้ง')}</button>
           </div>}
         {!editing&&booking.status!=='cancelled'&&!booking.checked_out&&booking.addon_block&&<p className="notice" id="booking-addon-block">{t('เพิ่มอุปกรณ์ไม่ได้:')} {msg(booking.addon_block)}</p>}
         {!editing&&booking.status!=='cancelled'&&booking.reschedule_block&&<div className="notice" id="booking-edit-block">

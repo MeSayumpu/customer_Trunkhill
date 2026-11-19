@@ -22,6 +22,7 @@ async function cleanup(suffix) {
   for (const { id } of bookings) {
     await db.execute('DELETE FROM booking_addons WHERE booking=?',[id])
     await db.execute('DELETE FROM payment_file_claims WHERE booking=?',[id])
+    await db.execute('DELETE FROM booking_phone_guards WHERE phone=(SELECT phone FROM bookings WHERE id=?)',[id])
     await db.execute('DELETE FROM allocations WHERE booking=?',[id])
     await db.execute('DELETE FROM booking_rentals WHERE booking=?',[id])
     await db.execute('DELETE FROM booking_lines WHERE booking=?',[id])
@@ -149,15 +150,17 @@ try {
   assert.equal((await row('SELECT COUNT(*) AS n FROM booking_rentals WHERE booking=?',[a])).n,0)
   assert.equal(found.reschedule_block.includes('เพิ่มอุปกรณ์'),false)
 
-  // 6. Nobody pays within the window: the next stock read frees it.
+  // 6. Nobody pays within the window: the next stock read frees it, and nothing is kept (no money moved).
   found = ok(await call({ action:'createAddon', id:a, phone, items:[{ host:plot, code:gear, quantity:2 }], expectedAmount:200, requestKey:randomUUID() }),'create 2')
   await db.execute('UPDATE booking_addons SET expires_at=UTC_TIMESTAMP() - INTERVAL 1 SECOND WHERE id=?',[found.addons[0].id])
   const freed = await (await fetch(base + '/api/camp?' + new URLSearchParams({ arrival, departure }))).json()
   assert.equal(Number(freed.inventory.find(row => row.code === gear).available),2)
-  assert.equal((await row('SELECT status FROM booking_addons WHERE id=?',[found.addons[0].id])).status,'cancelled')
+  assert.equal(await row('SELECT status FROM booking_addons WHERE id=?',[found.addons[0].id]),undefined,'expired addition deleted')
   assert.equal((await row('SELECT total FROM bookings WHERE id=?',[a])).total,1000)
+  assert.equal((await row('SELECT COUNT(*) AS n FROM booking_addons WHERE booking=?',[a])).n,0,'cancelled before paying: deleted too')
 
-  // 7. Paid with a slip: the upload belongs to this addition only; a slip used before is refused.
+  // 7. Paid with a slip: the upload belongs to this addition only. A slip file sent before is treated like a duplicate
+  // booking slip (lib/payment.js): the addition is rejected, its equipment released, the file kept, the phone counted.
   const [[config]] = await db.query('SELECT id FROM payment_config WHERE id=1')
   found = ok(await call({ action:'createAddon', id:a, phone, items, expectedAmount:expected, requestKey:randomUUID() }),'create 3')
   const addonA = found.addons[0].id
@@ -166,17 +169,44 @@ try {
     const slip = await upload(addonA,bytes)
     found = ok(await call({ action:'submitAddonSlip', id:a, phone, addon:addonA, slip }),'slip')
     assert.ok(found.addons[0].submitted_at)
+    assert.equal(found.addon_notice,undefined)
     assert.equal((await call({ action:'cancelAddon', id:a, phone, addon:addonA })).status,409,'cannot cancel after the slip')
-    // B reuses the same file for its own addition: refused, B keeps waiting for a slip.
+    const guardCount = async () => Number((await row('SELECT duplicate_count FROM booking_phone_guards WHERE phone=?',[phone]))?.duplicate_count ?? 0)
+    const before = await guardCount()
+    // B reuses A's file for its own addition: rejected, its chair goes back, the file is kept, the phone is counted.
     const madeB = ok(await call({ action:'createAddon', id:b, phone, items:[{ host:'TEST-AQ-' + suffix, code:gear, quantity:1 }], expectedAmount:100, requestKey:randomUUID() }),'create B')
     const addonB = madeB.addons[0].id
-    const reused = await call({ action:'submitAddonSlip', id:b, phone, addon:addonB, slip:await upload(addonB,bytes) })
-    assert.equal(reused.status,409,JSON.stringify(reused.data))
-    assert.equal((await row('SELECT submitted_at FROM booking_addons WHERE id=?',[addonB])).submitted_at,null)
+    assert.equal(madeB.total,1100)
+    const reused = ok(await call({ action:'submitAddonSlip', id:b, phone, addon:addonB, slip:await upload(addonB,bytes) }),'duplicate')
+    assert.equal(reused.addon_notice,'ปฏิเสธ: พบไฟล์สลิปซ้ำ')
+    assert.equal(reused.total,1000,'rejected addition taken off the booking')
+    assert.equal(reused.addons.find(row => row.id === addonB).status,'cancelled','kept on record with its slip')
+    const keptB = await row('SELECT status,note,slip IS NOT NULL AS has_slip FROM booking_addons WHERE id=?',[addonB])
+    assert.deepEqual({ ...keptB, has_slip:Number(keptB.has_slip) },{ status:'cancelled', note:'ปฏิเสธ: พบไฟล์สลิปซ้ำ', has_slip:1 })
+    assert.equal((await row('SELECT COUNT(*) AS n FROM allocations WHERE booking=? AND code=?',[b,gear])).n,0)
+    assert.equal(await guardCount(),before + 1)
+    // The booking's own earlier slip is a duplicate as well (same booking, same file).
+    const ownFile = png()
+    await db.execute('INSERT INTO payment_file_claims (file_hash,booking) VALUES (SHA2(?,256),?)',[ownFile,b])
+    const madeB2 = ok(await call({ action:'createAddon', id:b, phone, items:[{ host:'TEST-AQ-' + suffix, code:gear, quantity:1 }], expectedAmount:100, requestKey:randomUUID() }),'create B2')
+    const addonB2 = madeB2.addons.find(row => row.status === 'pending').id
+    const own = ok(await call({ action:'submitAddonSlip', id:b, phone, addon:addonB2, slip:await upload(addonB2,ownFile) }),'own duplicate')
+    assert.equal(own.addon_notice,'ปฏิเสธ: พบไฟล์สลิปซ้ำ')
+    assert.equal(await guardCount(),before + 2)
     // Another addition's upload cannot be claimed for B.
-    const foreign = await call({ action:'submitAddonSlip', id:b, phone, addon:addonB, slip:await upload(addonA,png()).catch(() => '@storage:00000000-0000-0000-0000-000000000000') })
+    const madeB3 = ok(await call({ action:'createAddon', id:b, phone, items:[{ host:'TEST-AQ-' + suffix, code:gear, quantity:1 }], expectedAmount:100, requestKey:randomUUID() }),'create B3')
+    const addonB3 = madeB3.addons.find(row => row.status === 'pending').id
+    const foreign = await call({ action:'submitAddonSlip', id:b, phone, addon:addonB3, slip:await upload(addonA,png()).catch(() => '@storage:00000000-0000-0000-0000-000000000000') })
     assert.notEqual(foreign.status,200)
-    ok(await call({ action:'cancelAddon', id:b, phone, addon:addonB }),'cancel B')
+    ok(await call({ action:'cancelAddon', id:b, phone, addon:addonB3 }),'cancel B3')
+    // More than 3 duplicates block the phone, as for bookings.
+    await db.execute('UPDATE booking_phone_guards SET duplicate_count=3 WHERE phone=?',[phone])
+    const madeB4 = ok(await call({ action:'createAddon', id:b, phone, items:[{ host:'TEST-AQ-' + suffix, code:gear, quantity:1 }], expectedAmount:100, requestKey:randomUUID() }),'create B4')
+    const addonB4 = madeB4.addons.find(row => row.status === 'pending').id
+    const blocked = ok(await call({ action:'submitAddonSlip', id:b, phone, addon:addonB4, slip:await upload(addonB4,bytes) }),'fourth duplicate')
+    assert.equal(blocked.phone_blocked,true)
+    assert.equal((await call({ action:'createAddon', id:b, phone, items:[{ host:'TEST-AQ-' + suffix, code:gear, quantity:1 }], expectedAmount:100, requestKey:randomUUID() })).status,403)
+    await db.execute('UPDATE booking_phone_guards SET duplicate_count=0,blocked_at=NULL WHERE phone=?',[phone])
   } else console.log('No payment QR set up locally: slip steps skipped')
 
   // 8. Check-out counts admin additions to collect then: same SQL as app/admin/checkout-data.js.

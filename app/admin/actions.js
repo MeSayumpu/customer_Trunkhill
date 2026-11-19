@@ -72,8 +72,10 @@ export async function changeStatus(data) { return inPlace(async () => {
       for (const { code } of lines) await connection.execute('SELECT code FROM inventory WHERE code = ? FOR UPDATE', [code])
       await connection.execute('DELETE FROM allocations WHERE booking = ?', [id])
       // Added equipment still waiting for its slip or for review goes with the booking.
-      await connection.execute("UPDATE booking_addons SET status='cancelled',closed_at=UTC_TIMESTAMP(),note='ยกเลิกพร้อมการจอง' WHERE booking=? AND status='pending'",[id])
-        .catch(error => { if (error?.code !== 'ER_NO_SUCH_TABLE') throw error })
+      // Ones never paid (no slip) are simply removed; a slip sent stays on record.
+      const noTable = error => { if (error?.code !== 'ER_NO_SUCH_TABLE') throw error }
+      await connection.execute("DELETE FROM booking_addons WHERE booking=? AND status='pending' AND submitted_at IS NULL",[id]).catch(noTable)
+      await connection.execute("UPDATE booking_addons SET status='cancelled',closed_at=UTC_TIMESTAMP(),note='ยกเลิกพร้อมการจอง' WHERE booking=? AND status='pending'",[id]).catch(noTable)
     }
     await connection.execute('UPDATE bookings SET status = ? WHERE id = ?', [status, id])
     return true
