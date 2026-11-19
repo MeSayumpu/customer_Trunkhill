@@ -71,6 +71,9 @@ export async function changeStatus(data) { return inPlace(async () => {
       const [lines] = await connection.execute('SELECT code FROM booking_lines WHERE booking = ? ORDER BY code', [id])
       for (const { code } of lines) await connection.execute('SELECT code FROM inventory WHERE code = ? FOR UPDATE', [code])
       await connection.execute('DELETE FROM allocations WHERE booking = ?', [id])
+      // Added equipment still waiting for its slip or for review goes with the booking.
+      await connection.execute("UPDATE booking_addons SET status='cancelled',closed_at=UTC_TIMESTAMP(),note='ยกเลิกพร้อมการจอง' WHERE booking=? AND status='pending'",[id])
+        .catch(error => { if (error?.code !== 'ER_NO_SUCH_TABLE') throw error })
     }
     await connection.execute('UPDATE bookings SET status = ? WHERE id = ?', [status, id])
     return true

@@ -1,8 +1,9 @@
 'use client'
 export async function prepareUploads(form,options={}){
- const query=new URLSearchParams(options.booking?{booking:options.booking}:{})
- const base=(options.booking?'/api/uploads?':'/admin/uploads?')+query
- const headers=options.token?{Authorization:'Bearer '+options.token}:{}
+ // options.addon: a slip for equipment added to a booking, sent with the booking's phone (options.phone).
+ const query=new URLSearchParams(options.addon?{addon:String(options.addon)}:options.booking?{booking:options.booking}:{})
+ const base=(options.booking||options.addon?'/api/uploads?':'/admin/uploads?')+query
+ const headers=options.token?{Authorization:'Bearer '+options.token}:options.addon?{'X-Booking-Phone':options.phone}:{}
  async function send(url,init){const response=await fetch(url,{...init,headers:{...headers,...init.headers}});const result=await response.json();if(!response.ok)throw Error(result.error||'อัปโหลดไม่สำเร็จ');return result}
  const created=[]
  try {

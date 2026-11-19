@@ -1,5 +1,6 @@
 import { CampError, catalog, lookup, phoneNumber, reserve } from '../../../lib/camp'
 import { amendBooking } from '../../../lib/booking-amendments'
+import { cancelCustomerAddon, createCustomerAddon, customerAddonOptions, submitAddonSlip } from '../../../lib/booking-addons'
 
 export const runtime = 'nodejs'
 
@@ -23,7 +24,11 @@ export function POST(request) {
     if (body.action === 'reschedule') throw new CampError('กรุณารีเฟรชหน้าและใช้ปุ่มเลื่อน / แก้ไขการจอง',409)
     if (body.action === 'quoteAmendment') return amendBooking(body)
     if (body.action === 'amendBooking') return amendBooking(body,true)
+    // Equipment added to a booking already made (lib/booking-addons.js).
+    if (body.action === 'addonOptions') return customerAddonOptions(body)
+    if (body.action === 'createAddon') return createCustomerAddon(body)
+    if (body.action === 'cancelAddon') return cancelCustomerAddon(body)
+    if (body.action === 'submitAddonSlip') return submitAddonSlip(body)
     return reserve(body)
   })
 }
-

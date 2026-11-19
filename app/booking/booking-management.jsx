@@ -2,6 +2,7 @@
 import { CustomerIcon } from '../customer-icon'
 
 import { BookingEditor } from './booking-editor'
+import { AddonEditor, BookingAddons } from './booking-addon'
 import { PageHero } from '../page-hero'
 import { RescheduleHistory } from './reschedule-history'
 
@@ -63,7 +64,8 @@ export function BookingManagement() {
   const [error,setError]=useState('')
   const [message,setMessage]=useState('')
   const [editing,setEditing]=useState(false)
-  useEffect(()=>{window.scrollTo({top:0,behavior:'instant'})},[editing,booking?.id,message])
+  const [adding,setAdding]=useState(false)
+  useEffect(()=>{window.scrollTo({top:0,behavior:'instant'})},[editing,adding,booking?.id,message])
   const {dialogs,...menuActions}=useCampDetails()
   async function search(event) {
     event.preventDefault()
@@ -79,6 +81,9 @@ export function BookingManagement() {
   const noteLines=(customNote?customNote.replace(/\{(days|n)\}/g,(_,key)=>noteParams[key]):t(rescheduleNoteDefault,noteParams)).split('\n').filter(line=>line.trim())
   const saved=value=>{setBooking(value);setEditing(false);setMessage('บันทึกการแก้ไขแล้ว ใช้สิทธิ์ 1 ครั้ง')}
   if(editing&&booking)return <BookingEditor booking={booking} phone={phone} onClose={()=>setEditing(false)} onSaved={saved}/>
+  // Equipment added after booking: back on this page, the addition waits for its slip in the list below the summary.
+  if(adding&&booking)return <AddonEditor booking={booking} phone={phone} onClose={()=>setAdding(false)}
+    onSaved={value=>{setBooking(value);setAdding(false);setMessage(value.addons?.some(row=>row.status==='pending'&&!row.submitted_at)?'กันอุปกรณ์ไว้แล้ว กรุณาโอนและแนบสลิปด้านล่างภายในเวลาที่กำหนด':'เพิ่มอุปกรณ์แล้ว')}}/>
   return <div className="camp-home customer-compact booking-management">
     {busy&&<PendingScreen label="กำลังค้นหาการจอง…"/>}
     <CampHeader onCampInfo={menuActions.onCampInfo} onZoneDetails={menuActions.onZoneDetails} lookup/>
@@ -98,6 +103,7 @@ export function BookingManagement() {
 
         {message&&<p className="notice" role="status">{t(message)}</p>}
         <BookingSummary booking={booking}/>
+        <BookingAddons booking={booking} phone={phone} onChanged={value=>{setBooking(value);setMessage(value.addons?.some(row=>row.status==='pending'&&row.submitted_at)?'ส่งสลิปแล้ว แคมป์จะตรวจสอบยอดที่โอนเพิ่ม':'')}}/>
         <RescheduleHistory history={booking.history}/>
         {booking.status==='cancelled'&&<section className="panel stack" aria-label={t('ติดต่อแอดมินเรื่องการยกเลิก')}>
           <h2>{t('ติดต่อแอดมิน')}</h2>
@@ -107,9 +113,11 @@ export function BookingManagement() {
         </section>}
         {editing?<BookingEditor booking={booking} phone={phone} onClose={()=>setEditing(false)} onSaved={saved}/>:
           <div className="actions">
+            {booking.status!=='cancelled'&&!booking.checked_out&&<button type="button" className="button secondary" disabled={!!booking.addon_block} aria-describedby={booking.addon_block?'booking-addon-block':undefined} onClick={()=>{setAdding(true);setMessage('')}}><CustomerIcon name="gear"/> {t('เพิ่มอุปกรณ์')}</button>}
             {booking.status!=='cancelled'&&<button type="button" className="button" disabled={!!booking.reschedule_block} aria-describedby={booking.reschedule_block?'booking-edit-block':undefined} onClick={()=>{setEditing(true);setMessage('')}}>{t('เลื่อน / แก้ไขการจอง')}</button>}
             <button type="button" className="button secondary" onClick={()=>{setBooking(null);setPhone('');setMessage('');setError('')}}>{t('ค้นหาอีกครั้ง')}</button>
           </div>}
+        {!editing&&booking.status!=='cancelled'&&!booking.checked_out&&booking.addon_block&&<p className="notice" id="booking-addon-block">{t('เพิ่มอุปกรณ์ไม่ได้:')} {msg(booking.addon_block)}</p>}
         {!editing&&booking.status!=='cancelled'&&booking.reschedule_block&&<div className="notice" id="booking-edit-block">
           <strong>{t('ยังไม่สามารถเลื่อนหรือแก้ไขรายการนี้ได้')}</strong>
           <p>{msg(booking.reschedule_block)}</p>

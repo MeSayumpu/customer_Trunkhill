@@ -14,6 +14,8 @@ import { BookingFilters, BookingPageSize } from './booking-controls'
 import { AdminIcon } from './admin-icon'
 import { saveBookingNote } from './actions'
 import { formatDate, formatDateTime } from '../../lib/date-format'
+import { bookingAddons } from '../../lib/booking-addons'
+import { BookingAddonList } from './booking-addon-list'
 
 // Database times are UTC strings; shown in Thai time so the admin can match them with the time on the transfer slip.
 const thaiDateTime=value=>value?formatDateTime(value):'—'
@@ -39,9 +41,11 @@ export async function BookingList({query}) {
   const expanded=rows.filter(row=>all||row.id===query.expand)
   const detail=rows.find(row=>row.id===query.view)
   const expansions=await bookingExpansion([...new Set([...expanded.map(row=>row.id),...(detail?[detail.id]:[])])])
-  const [items,[[rejection]]]=await Promise.all([
+  const [items,[[rejection]],addons,[[checkin]]]=await Promise.all([
     detail?bookingItems(detail.id):[],
     detail?database().execute('SELECT 1 FROM duplicate_slip_events WHERE booking=? LIMIT 1',[detail.id]):[[]],
+    detail?bookingAddons(detail.id):[],
+    detail?database().execute('SELECT checked_in_at FROM booking_checkins WHERE booking=?',[detail.id]):[[]],
   ])
   const guests=detail&&items.length?await bookingLodgingGuests(detail.id,items):null
   const pageNumbers=[...new Set([1,...Array.from({length:5},(_,i)=>page+i-2).filter(n=>n>0&&n<=pages),pages])].sort((a,b)=>a-b)
@@ -68,7 +72,7 @@ export async function BookingList({query}) {
               aria-expanded={open} aria-label={(open?'ย่อ ':'ขยาย ')+row.id}>{open?'⌄':'›'}</Link><div><code>{row.reference||row.id}</code><small className={row.reschedule_count?'booking-moved':''}>เลื่อน {row.reschedule_count}/{policy.reschedule_limit} ครั้ง</small></div></div></td>
             <td data-label="ผู้จอง" className="bk-guest"><strong>{row.guest}</strong><br/><small className="bk-phone">{row.phone==='-'?'':row.phone}</small><br/>{/* When the slip came in (the transfer), or when the booking was made if no slip has been sent yet. */}<span className="booking-made-at">{row.submitted_at?'โอนเงิน':'จอง'}<strong>{thaiDateTime(row.submitted_at||row.created_at)}</strong></span></td>
             <td data-label="เช็กอิน" className="admin-booking-date bk-in"><span className="bk-date">{formatDate(row.arrival)}</span><span className="bk-stay">{shortDate(row.arrival)} – {shortDate(row.departure)}<small className="bk-nights">{nights} คืน</small></span></td><td data-label="เช็กเอาต์" className="admin-booking-date bk-out">{formatDate(row.departure)}</td>
-            <td data-label="รายการ" className="bk-items"><div className="admin-item-badges">{Number(row.lodging_count)>0&&<span className="lodging">ลาน / ห้อง ({row.lodging_count})</span>}{row.item_count-row.lodging_count>0&&<span className="rental">อุปกรณ์ ({row.item_count-row.lodging_count})</span>}</div>{row.admin_note&&<p className="booking-note-line" title={row.admin_note}><AdminIcon name="note"/>{row.admin_note}</p>}</td>
+            <td data-label="รายการ" className="bk-items"><div className="admin-item-badges">{Number(row.lodging_count)>0&&<span className="lodging">ลาน / ห้อง ({row.lodging_count})</span>}{row.item_count-row.lodging_count>0&&<span className="rental">อุปกรณ์ ({row.item_count-row.lodging_count})</span>}{row.addon_review>0&&<span className="rental addon-review">อุปกรณ์เพิ่ม รอตรวจสลิป</span>}</div>{row.admin_note&&<p className="booking-note-line" title={row.admin_note}><AdminIcon name="note"/>{row.admin_note}</p>}</td>
             <td data-label="ยอดรวม" className="admin-amount bk-total"><strong>{money(row.total)}</strong></td><td data-label="สถานะ" className="bk-status"><Status row={row}/></td>
             <td data-label="จัดการ" className="bk-actions"><div className="actions admin-row-actions"><Link className="button secondary" href={adminUrl('bookings',{...current,expand:query.expand,view:row.id})} scroll={false}>ดูรายละเอียด</Link><StatusActions row={row} filters={filters} page={page}/></div></td>
           </tr>{open&&<tr className="admin-expanded-row"><td colSpan={8}><div className="booking-expanded-grid">
@@ -115,6 +119,9 @@ export async function BookingList({query}) {
         {!detail.submitted_at&&detail.slip_mime!==slipArchivedMime&&<p className="muted">{detail.payment_required?'ยังไม่ได้ส่งสลิป':'ไม่มีรายการชำระผ่านสลิปในระบบ'}</p>}
         {rejection&&<p className="notice error">ปฏิเสธการจองเนื่องจากใช้ไฟล์สลิปซ้ำ</p>}
       </section>
+      <BookingAddonList addons={addons} back={adminUrl('bookings',{...current,expand:query.expand,view:detail.id})} error={typeof query.addonError==='string'?query.addonError:''} checkedIn={!!checkin}/>
+      {/* Equipment is added ahead from the check-in page (until check-in), priced like the booking page. */}
+      {detail.status==='confirmed'&&!checkin&&!detail.checked_out&&<p className="actions"><Link className="button secondary" href={adminUrl('checkin',{view:detail.id,status:'all'})}><AdminIcon name="gear"/>เพิ่มอุปกรณ์ให้การจองนี้</Link></p>}
       <RescheduleHistory history={expansions.get(detail.id).history}/>
       {/* Admin-only note: plain text, saved on its own so nothing else on the booking changes. */}
       <ActionForm action={saveBookingNote} className="booking-note-form" id="booking-note">

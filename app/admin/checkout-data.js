@@ -3,6 +3,7 @@ import { defaultElectricity } from '../../lib/checkout-pricing'
 import { lodgingLine } from './booking-items'
 import { itemOrder } from '../../lib/rentals'
 import { wholeCampCode } from '../../lib/whole-camp'
+import { addonCheckoutAmount } from '../../lib/addon-store'
 
 export const checkoutPageSize = 30
 export const checkoutStatuses = { open:'ยังไม่ Check-out', done:'Check-out แล้ว', all:'ทุกสถานะ' }
@@ -33,7 +34,7 @@ export function checkoutPosition(query) {
 
 export const checkoutCursor = row => row.departure + '|' + row.id
 const checkoutColumns = `b.id,(SELECT reference FROM booking_references WHERE booking=b.id) AS reference,b.arrival,b.departure,b.guest,b.phone,b.total,
-  ci.added_amount AS checkin_amount,ci.checked_in_at,ci.booked_adults,ci.booked_children,ci.booked_seniors,c.guest_amount,c.discount_amount,c.free_guests,
+  ci.added_amount + ${addonCheckoutAmount('b.id')} AS checkin_amount,ci.checked_in_at,ci.booked_adults,ci.booked_children,ci.booked_seniors,c.guest_amount,c.discount_amount,c.free_guests,
   c.version,c.units_milli,c.electricity_rate,c.free_units_per_guest,c.electricity_amount,c.damage_amount,c.other_amount,c.note,c.promptpay,c.completed_at`
 
 // paying_guests: who paid the entry fee in the booking as it was made — its adults, or its seniors when no adult came

@@ -1080,3 +1080,18 @@
 .customer-ui .reschedule-changes dd { margin:0; overflow-wrap:anywhere; }
 .customer-ui .reschedule-changes del { color:#9a3b33; }
 .customer-ui .reschedule-changes ins { text-decoration:none; font-weight:700; color:#1f6b45; }
+
+/* Add equipment to a booking: what each lock already has (เดิม) and what is being added (เพิ่ม). */
+.customer-ui .addon-host { display:grid; gap:4px; padding-bottom:12px; border-bottom:1px solid var(--c-line); }
+.customer-ui .addon-host:last-child { border-bottom:0; padding-bottom:0; }
+.customer-ui .addon-host-items { list-style:none; margin:0; padding:0; display:grid; gap:4px; font-size:.92rem; color:var(--c-muted); }
+.customer-ui .addon-host-items li { display:flex; align-items:baseline; gap:6px; }
+.customer-ui .addon-host-items .addon-tag { flex:none; font-size:.75rem; padding:1px 7px; border-radius:999px; background:var(--c-sand); color:var(--c-muted); }
+.customer-ui .addon-host-items .addon-new { color:var(--c-ink); font-weight:600; }
+.customer-ui .addon-host-items .addon-new .addon-tag { background:var(--c-forest-100); color:var(--c-forest); }
+
+/* Rental photo in the rental menu: tap to see it large (app/rental-picker.jsx). */
+.customer-ui .rental-photo-button { position:relative; flex:0 0 auto; padding:0; border:0; background:none; border-radius:6px; cursor:zoom-in; line-height:0; }
+.customer-ui .rental-photo-button:focus-visible { outline:2px solid var(--c-forest); outline-offset:2px; }
+.customer-ui .rental-photo-zoom { position:absolute; right:-4px; bottom:-4px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%;
+  background:var(--c-surface); color:var(--c-forest); box-shadow:0 1px 3px rgb(0 0 0 / .18); font-size:.6rem; line-height:1; }

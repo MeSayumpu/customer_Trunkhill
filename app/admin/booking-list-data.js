@@ -73,6 +73,7 @@ export async function bookingRows(filters,offset=0,limit=filters.size) {
     ${effectiveStatus} AS status,p.submitted_at,p.mime AS slip_mime,(p.booking IS NOT NULL) AS payment_required,(p.slip IS NOT NULL) AS has_slip,
     EXISTS (SELECT 1 FROM booking_checkouts c WHERE c.booking=b.id AND c.completed_at IS NOT NULL) AS checked_out,
     (SELECT COUNT(*) FROM booking_lines l WHERE l.booking=b.id) AS item_count,
+    (SELECT COUNT(*) FROM booking_addons x WHERE x.booking=b.id AND x.status='pending' AND x.submitted_at IS NOT NULL) AS addon_review,
     (SELECT COUNT(*) FROM booking_lines l JOIN inventory i ON i.code=l.code WHERE l.booking=b.id AND ${lodgingLine}) AS lodging_count
     FROM (SELECT b.id ${kept.sql()} ORDER BY ${orders[filters.sort]} LIMIT ? OFFSET ?) page
     JOIN bookings b ON b.id=page.id ${payments} LEFT JOIN booking_references br ON br.booking=b.id

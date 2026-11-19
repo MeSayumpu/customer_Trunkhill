@@ -12,16 +12,21 @@ import { checkoutSummaries } from './checkout-data'
 import { adminUrl } from './navigation'
 import { formatDate, formatDateTime } from '../../lib/date-format'
 import { DateField } from './date-field'
+import { adminAddonOptions, bookingAddons } from '../../lib/booking-addons'
+import { AdminAddonForm } from './addon-form'
+import { BookingAddonList } from './booking-addon-list'
+import { saveAdminAddon } from './addon-actions'
 
 const shortDate = formatDate
 const thaiDateTime = formatDateTime
 const rentalsShown = 3
 
-async function CheckinDialog({booking, query}) {
+async function CheckinDialog({booking, query, addonError}) {
   const date = today()
   const nights = checkinNights(booking,date)
   const open = !booking.checked_out && booking.arrival <= date
-  const [items, added, gear] = await Promise.all([bookingItems(booking.id),checkinAdded(booking.id),open ? checkinGear(nights) : []])
+  const [items, added, gear, addons, addonOptions] = await Promise.all([bookingItems(booking.id),checkinAdded(booking.id),open ? checkinGear(nights) : [],
+    bookingAddons(booking.id),!booking.checked_in_at && !booking.checked_out ? adminAddonOptions(booking.id) : null])
   const guests = await bookingLodgingGuests(booking.id,items)
   return <AdminDialog title="Check-in" closeUrl={adminUrl('checkin',query)}>
     <dl className="admin-booking-detail checkout-guest">
@@ -33,6 +38,12 @@ async function CheckinDialog({booking, query}) {
         <small>จองไว้ ผู้ใหญ่ {booking.booked_adults} · เด็ก {booking.booked_children} · ผู้สูงอายุ {booking.booked_seniors}</small></dd></div>}
     </dl>
     <div className="checkout-body"><BookingItemsTable items={items} label="รายการที่จอง" guests={guests}/></div>
+    <div className="checkout-body stack">
+      <BookingAddonList addons={addons} back={adminUrl('checkin',{...query,view:booking.id})} error={addonError} checkedIn={!!booking.checked_in_at}/>
+      {/* Before check-in: equipment added ahead, priced like the booking page. After check-in the form below adds it. */}
+      {addonOptions && (addonOptions.block ? <p className="notice">{addonOptions.block}</p>
+        : <AdminAddonForm key={booking.id + ':' + addons.length} action={saveAdminAddon.bind(null,booking.id,query)} options={addonOptions}/>)}
+    </div>
     <CheckinForm key={booking.id + ':' + added.length + ':' + (booking.checked_in_at || '')}
       action={saveCheckin.bind(null,booking.id,query)}
       booking={{ adults:booking.adults, children:booking.children, seniors:booking.seniors, checkin_note:booking.checkin_note,
@@ -108,6 +119,6 @@ export async function CheckinList({query}) {
         ? {...filters,before:checkinCursor(page[0])} : filters)}>← หน้าก่อนหน้า</Link>}
       {next && page.length > 0 && <Link className="button secondary" href={adminUrl('checkin',{...filters,after:checkinCursor(page.at(-1))})}>หน้าถัดไป →</Link>}
     </nav>}
-    {detail && <CheckinDialog booking={detail} query={current}/>}
+    {detail && <CheckinDialog booking={detail} query={current} addonError={typeof query.addonError === 'string' ? query.addonError : ''}/>}
   </section>
 }

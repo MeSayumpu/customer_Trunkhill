@@ -8,6 +8,7 @@ import { database, transaction } from '../../lib/db'
 import { maxExtraSatang, checkoutChargeField, checkoutChargeFields, checkoutChargeTotals, checkoutDue, decimalUnits, electricityFormula, electricityFormulaKey, hasUnallocatedCheckoutCharges, maxFreeUnitsMilli, maxRateSatang, savedCheckoutCharges } from '../../lib/checkout-pricing'
 import { promptpayId } from '../../lib/promptpay'
 import { adminUrl } from './navigation'
+import { addonCheckoutAmount } from '../../lib/addon-store'
 import { checkoutFilters, checkoutLodgingCodes, checkoutOccupancy, checkoutPosition, checkoutSettings } from './checkout-data'
 
 export async function saveCheckoutSettings(_state, form) { return inPlace(async () => {
@@ -48,12 +49,15 @@ export async function saveCheckout(id, query, _state, form) { return inPlace(asy
     if (!booking || booking.status !== 'confirmed') return 'รายการจองนี้ไม่สามารถ Check-out ได้'
     if (booking.arrival > today()) return 'สามารถ Check-out ได้ตั้งแต่วันเช็กอิน'
     const [[checkout]] = await connection.execute('SELECT * FROM booking_checkouts WHERE booking=?',[id])
-    const [[checkin]] = await connection.execute('SELECT added_amount FROM booking_checkins WHERE booking=?',[id])
+    // Unpaid equipment: added at check-in, and added by the admin before it to be collected now.
+    const [[checkin]] = await connection.execute(`SELECT ci.added_amount + ${addonCheckoutAmount('ci.booking')} AS added_amount FROM booking_checkins ci WHERE ci.booking=?`,[id])
     if (!checkin) return 'ต้อง Check-in ก่อนจึงจะ Check-out ได้'
     if (checkout?.completed_at) return 'รายการนี้ Check-out แล้ว'
     if (version !== String(checkout?.version ?? 0)) return 'รายการถูกแก้ไขแล้ว กรุณาเปิดใหม่เพื่อตรวจสอบยอดล่าสุด'
     if (finishing) {
       if (!checkout) return 'บันทึกยอดค่าใช้จ่ายก่อนยืนยัน Check-out'
+      const [[openAddon]] = await connection.execute("SELECT id FROM booking_addons WHERE booking=? AND status='pending' LIMIT 1",[id])
+      if (openAddon) return 'มีรายการเพิ่มอุปกรณ์ของลูกค้ารอตรวจสลิป กรุณาอนุมัติหรือปฏิเสธในหน้ารายการจองก่อน'
       if (checkoutDue({ ...checkout,checkin_amount:checkin.added_amount }) > 0 && form.get('received') !== 'on') return 'ยืนยันว่าได้รับยอดชำระเพิ่มเติมแล้ว'
       await connection.execute('UPDATE booking_checkouts SET completed_at=UTC_TIMESTAMP() WHERE booking=?',[id])
       // Lets the list of open stays skip this one without reading its check-out.

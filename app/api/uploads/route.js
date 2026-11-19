@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto'
 import {isAdmin} from '../../../lib/auth'
+import {addonUploadOwner} from '../../../lib/booking-addons'
 import {database} from '../../../lib/db'
 import {translateMessage} from '../../../lib/i18n'
 import {requestLanguage} from '../../../lib/request-language'
@@ -8,6 +9,9 @@ export const runtime='nodejs'
 async function owner(request){
  const origin=request.headers.get('origin'),host=request.headers.get('host')
  if(!host||![`http://${host}`,`https://${host}`].includes(origin))throw new StorageError('ไม่อนุญาต',403)
+ // Slip for equipment added to a booking: the booking's phone stands in for the payment token.
+ const addon=request.nextUrl.searchParams.get('addon')
+ if(addon){const key=await addonUploadOwner(addon,request.headers.get('x-booking-phone'));if(!key)throw new StorageError('รายการชำระเงินหมดอายุหรือส่งสลิปแล้ว',409);return key}
  const booking=request.nextUrl.searchParams.get('booking')
  if(!booking){if(await isAdmin())return 'admin';throw new StorageError('กรุณาเข้าสู่ระบบ',403)}
  const token=request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]

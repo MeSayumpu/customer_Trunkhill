@@ -36,7 +36,7 @@ function CheckoutTotals({total, added = 0, guest = 0, discount = 0, electricity,
   const extra = electricity + damage + other + guest - discount
   return <dl className="checkout-totals">
     <div><dt>ยอดจองเดิม</dt><dd>{baht(total * 100 - added)}</dd></div>
-    {added > 0 && <div><dt>อุปกรณ์ที่เพิ่มตอน Check-in</dt><dd>{baht(added)}</dd></div>}
+    {added > 0 && <div><dt>อุปกรณ์ที่เพิ่มภายหลัง (ยังไม่ชำระ)</dt><dd>{baht(added)}</dd></div>}
     <div><dt>ค่าไฟ</dt><dd>{baht(electricity)}</dd></div>
     <div><dt>ค่าของชำรุด</dt><dd>{baht(damage)}</dd></div>
     <div><dt>ค่าใช้จ่ายอื่น ๆ</dt><dd>{baht(other)}</dd></div>

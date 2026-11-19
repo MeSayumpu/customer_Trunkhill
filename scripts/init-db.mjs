@@ -52,12 +52,14 @@ async function initBase() {
   await connection.query(await readFile(new URL('../db/staff.sql',import.meta.url),'utf8'))
   // Check-in step between a confirmed booking and its check-out.
   await connection.query(await readFile(new URL('../db/checkin.sql',import.meta.url),'utf8'))
+  // Equipment added after booking (customer with a slip, or admin before check-in).
+  await connection.query(await readFile(new URL('../db/booking-addons.sql',import.meta.url),'utf8'))
   // New tables take the database's default collation, which on an upgraded site differs from the older bookings table;
   // they are joined on the booking id, so they are given the same character set and collation as bookings.id.
   const [[bookingId]] = await connection.execute(
     "SELECT character_set_name AS charset,collation_name AS collation FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='bookings' AND column_name='id'")
   if (/^\w+$/.test(bookingId?.charset || '') && /^\w+$/.test(bookingId?.collation || ''))
-    for (const table of ['booking_checkins','booking_checkin_items'])
+    for (const table of ['booking_checkins','booking_checkin_items','booking_addons'])
       await connection.query(`ALTER TABLE ${table} CONVERT TO CHARACTER SET ${bookingId.charset} COLLATE ${bookingId.collation}`)
   await ensureColumns([['payment_config','bank_name','VARCHAR(120) NULL'],['payment_config','bank_account','VARCHAR(20) NULL']])
   const [[galleryCaption]] = await connection.execute(
