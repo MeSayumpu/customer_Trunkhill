@@ -1,6 +1,7 @@
 import { AdminIcon } from './admin-icon'
 import Link, { AdminSearchForm } from '../pending-ui'
 import { today } from '../../lib/camp'
+import { releaseExpiredAddons } from '../../lib/addon-store'
 import { money } from '../../lib/pricing'
 import { AdminDialog } from './admin-dialog'
 import { bookingItems, bookingLodgingGuests, BookingItemsTable } from './booking-items'
@@ -16,17 +17,22 @@ import { adminAddonOptions, bookingAddons } from '../../lib/booking-addons'
 import { AdminAddonForm } from './addon-form'
 import { BookingAddonList } from './booking-addon-list'
 import { saveAdminAddon } from './addon-actions'
+import { deleteCheckinItem } from './checkin-actions'
 
 const shortDate = formatDate
 const thaiDateTime = formatDateTime
 const rentalsShown = 3
 
 async function CheckinDialog({booking, query, addonError}) {
+  // Additions whose payment time ran out give their stock back first, so the equipment counts below are right.
+  await releaseExpiredAddons()
   const date = today()
   const nights = checkinNights(booking,date)
   const open = !booking.checked_out && booking.arrival <= date
   const [items, added, gear, addons, addonOptions] = await Promise.all([bookingItems(booking.id),checkinAdded(booking.id),open ? checkinGear(nights) : [],
-    bookingAddons(booking.id),!booking.checked_in_at && !booking.checked_out ? adminAddonOptions(booking.id) : null])
+    // Equipment added ahead only before the stay starts: from the arrival day on, the check-in form's own
+    // "เพิ่มอุปกรณ์ให้เช่า" does it, so the dialog does not show two ways to add the same thing.
+    bookingAddons(booking.id),!booking.checked_in_at && !booking.checked_out && booking.arrival > date ? adminAddonOptions(booking.id) : null])
   const guests = await bookingLodgingGuests(booking.id,items)
   return <AdminDialog title="Check-in" closeUrl={adminUrl('checkin',query)}>
     <dl className="admin-booking-detail checkout-guest">
@@ -40,7 +46,7 @@ async function CheckinDialog({booking, query, addonError}) {
     <div className="checkout-body"><BookingItemsTable items={items} label="รายการที่จอง" guests={guests}/></div>
     <div className="checkout-body stack">
       <BookingAddonList addons={addons} back={adminUrl('checkin',{...query,view:booking.id})} error={addonError} checkedIn={!!booking.checked_in_at}/>
-      {/* Before check-in: equipment added ahead, priced like the booking page. After check-in the form below adds it. */}
+      {/* Before the arrival day: equipment added ahead, priced like the booking page. From the arrival day the form below adds it. */}
       {addonOptions && (addonOptions.block ? <p className="notice">{addonOptions.block}</p>
         : <AdminAddonForm key={booking.id + ':' + addons.length} action={saveAdminAddon.bind(null,booking.id,query)} options={addonOptions}/>)}
     </div>
@@ -49,7 +55,8 @@ async function CheckinDialog({booking, query, addonError}) {
       booking={{ adults:booking.adults, children:booking.children, seniors:booking.seniors, checkin_note:booking.checkin_note,
         checked_in_at:booking.checked_in_at, checked_out:Boolean(booking.checked_out), added_amount:booking.added_amount ?? 0 }}
       gear={gear.map(({code,name,price,available,is_tent}) => ({code,name,price,available,tent:Boolean(is_tent)}))} nights={nights.length}
-      added={added.map(({name,quantity,unit_price,nights,amount}) => ({name,quantity,unit_price,nights,amount}))}
+      added={added.map(({id,name,quantity,unit_price,nights,amount}) => ({id,name,quantity,unit_price,nights,amount}))}
+      remove={deleteCheckinItem.bind(null,booking.id,query)}
       canCheckin={booking.arrival <= date} checkoutUrl={adminUrl('checkout',{view:booking.id})}
       noteMax={checkinNoteMax} guestMax={checkinGuestMax} itemMax={checkinItemMax}/>
   </AdminDialog>

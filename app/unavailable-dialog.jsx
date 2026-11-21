@@ -9,7 +9,7 @@ import { useI18n } from './i18n'
   dialog lists everything that was picked, marks what cannot be booked, and its only way out is back to the picker.
   rows: [{code,label,ok,note}] or null (closed).
 */
-export function UnavailableDialog({rows, onBack}) {
+export function UnavailableDialog({rows, onBack, title, message}) {
   const dialog = useRef(null)
   const button = useRef(null)
   const id = useId()
@@ -30,9 +30,9 @@ export function UnavailableDialog({rows, onBack}) {
     onCancel={event => {event.preventDefault();onBack()}}>
     {rows && <div className="confirm-dialog-body">
       <span className="confirm-dialog-icon" aria-hidden="true"><CustomerIcon name="warning"/></span>
-      <h2 id={id + '-title'}>{t('จองไม่ได้ มีรายการที่ไม่ว่างแล้ว')}</h2>
+      <h2 id={id + '-title'}>{title || t('จองไม่ได้ มีรายการที่ไม่ว่างแล้ว')}</h2>
       <div id={id + '-message'} className="confirm-dialog-message">
-        <p>{t('ระบบยังไม่ได้จองรายการใดเลย กรุณากลับไปเลือกใหม่')}</p>
+        <p>{message || t('ระบบยังไม่ได้จองรายการใดเลย กรุณากลับไปเลือกใหม่')}</p>
         <ul role="list" className="unavailable-list">
           {rows.map(row => <li key={row.code} data-ok={row.ok || undefined}>
             <span>{row.label}</span><strong>{row.note}</strong>

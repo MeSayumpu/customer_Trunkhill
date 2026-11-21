@@ -118,7 +118,10 @@ try {
   assert.equal(found.tent_discount,withItems.discount - without.discount)
   assert.equal(found.addons.length,1)
   assert.equal(found.addons[0].status,'pending')
-  assert.ok(found.addons[0].remaining > 200 && found.addons[0].remaining <= 300)
+  // The payment window is the admin's setting (lib/payment-time.js), 5 minutes when never set.
+  const [[setting]] = await db.query("SELECT value_json FROM camp_options WHERE option_key='paymentMinutes'")
+  const windowSeconds = Number(setting ? JSON.parse(setting.value_json) : 5) * 60
+  assert.ok(found.addons[0].remaining > windowSeconds - 100 && found.addons[0].remaining <= windowSeconds,'add-on payment window: ' + found.addons[0].remaining + 's of ' + windowSeconds + 's')
   assert.ok(found.addon_payment !== undefined)
   assert.ok(found.reschedule_block.includes('เพิ่มอุปกรณ์'),'reschedule held while the addition is open')
   assert.ok(found.addon_block,'one open addition at a time')

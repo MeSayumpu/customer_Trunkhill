@@ -92,7 +92,8 @@ async function CheckoutDialog({booking, query, review}) {
     <CheckoutForm key={booking.id + ':' + (booking.version ?? 0) + ':' + (booking.completed_at || '')}
       action={saveCheckout.bind(null,booking.id,query)} booking={summary}
       lodging={items.filter(item => item.lodging).map(({code,name}) => ({code,name,guests:guests?.byCode.get(code)?.paying}))} savedFormula={formula}
-      currentFormula={currentFormula} qr={qr} canCharge={booking.arrival <= today()} review={review}/>
+      currentFormula={currentFormula} qr={qr} canCharge={booking.arrival <= today()} review={review}
+      earlyFrom={today() < booking.departure && booking.arrival <= today() ? today() : ''} departure={booking.departure}/>
   </AdminDialog>
 }
 

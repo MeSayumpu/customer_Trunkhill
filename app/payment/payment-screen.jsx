@@ -4,6 +4,8 @@ import {prepareUploads} from '../upload-files'
 import { roomGuestText } from '../room-guest-picker'
 import Link, { PendingScreen } from '../pending-ui'
 import { useEffect, useState, useRef } from 'react'
+import { useRouter } from 'next/navigation'
+import { leaveBookingPayment, paymentWasLeft, readBookingReturn, returnToBooking } from '../booking-draft'
 import {bookingReceiptFile,canShareReceipt,downloadReceiptFile,receiptDataUrl,receiptSaveMode} from '../booking-receipt-image'
 import { displayDate } from '../booking-pickers'
 import { PagedItems } from '../paged-items'
@@ -105,6 +107,16 @@ export function PaymentScreen({id}) {
     setQrMessage(matchMedia('(pointer:coarse)').matches?'บันทึกรูป QR ลงเครื่องแล้ว (ดูในแอปรูปภาพหรือโฟลเดอร์ดาวน์โหลด) หากไม่พบ กดค้างที่รูป QR ด้านบนแล้วเลือกบันทึกรูป':'')
   }
   const [cancelling,setCancelling] = useState(false)
+  const router = useRouter()
+  // Set while going back to the booking page with the cart ('cancelled' or 'expired').
+  const [leaving,setLeaving] = useState('')
+  const leftOnExpiry = useRef(false)
+  function backToBooking(reason) {
+    if (!returnToBooking(id,reason,booking?.reference || booking?.id)) return false
+    setLeaving(reason)
+    router.replace('/')
+    return true
+  }
   const {dialogs,...menuActions} = useCampDetails()
 
   async function load(body, signal, method = body ? 'POST' : 'GET') {
@@ -122,11 +134,47 @@ export function PaymentScreen({id}) {
   }
 
   useEffect(() => {
+    // This tab already left the page once (a reload, or Back after leaving): that booking was cancelled then, so go
+    // back to the booking page with its cart instead of showing a payment that no longer holds anything.
+    if (paymentWasLeft(id)) {
+      if (readBookingReturn()) { setLeaving('left'); router.replace('/') }
+      else setError('ออกจากหน้าชำระเงินแล้ว ระบบยกเลิกการจองนี้และคืนรายการที่กันไว้แล้ว กรุณาจองใหม่')
+      return
+    }
     const controller = new AbortController()
     load(undefined,controller.signal).catch(error => {
       if (!controller.signal.aborted) setError(error.message)
     })
     return () => controller.abort()
+  },[id])
+
+  // Closing the tab, reloading, or going to another page before the slip is sent cancels the booking at once, so its
+  // plots and equipment are free for others straight away, and the cart is kept for the booking page (booking-draft.js).
+  // The browser fires pagehide only when the page really goes: switching to the bank app, minimising or locking the
+  // phone does not, so the booking keeps its full payment time while the guest transfers the money.
+  const holding = useRef(false)
+  holding.current = Boolean(booking && !booking.submitted && booking.status === 'pending' && seconds > 0 && !leaving && !cancelling && !busy)
+  const leavePage = useRef(null)
+  leavePage.current = () => {
+    if (!holding.current) return
+    holding.current = false
+    const token = sessionStorage.getItem('trunkhill-payment-' + id)
+    // keepalive: the request still goes out while the page is closing.
+    if (token) fetch('/api/payment?' + new URLSearchParams({id}),{ method:'DELETE', keepalive:true, headers:{Authorization:'Bearer ' + token} }).catch(() => {})
+    leaveBookingPayment(id,booking?.reference || booking?.id)
+  }
+  useEffect(() => {
+    const hide = () => leavePage.current()
+    // Back to this page from the browser's memory after leaving it: the booking is gone, go to the booking page.
+    const show = event => { if (event.persisted && paymentWasLeft(id)) location.replace('/') }
+    addEventListener('pagehide',hide)
+    addEventListener('pageshow',show)
+    return () => {
+      removeEventListener('pagehide',hide)
+      removeEventListener('pageshow',show)
+      // Left through the site's own links (React also stops the page once while starting it in development: still here).
+      if (location.pathname !== '/payment') leavePage.current()
+    }
   },[id])
 
   useEffect(() => {
@@ -166,6 +214,7 @@ export function PaymentScreen({id}) {
     setError('')
     try {
       await load(undefined,undefined,'DELETE')
+      backToBooking('cancelled')
     } catch (error) {
       setError(error.message)
     } finally {
@@ -200,6 +249,16 @@ export function PaymentScreen({id}) {
   const expired = booking && !booking.submitted && seconds === 0
   const cancelled = booking?.status === 'cancelled'
   const countdown = String(Math.floor(seconds / 60)).padStart(2,'0') + ':' + String(seconds % 60).padStart(2,'0')
+  // Time up with no slip: the booking is cancelled outright (its items are free at once, whatever the clocks say) and
+  // the guest goes back to the booking page with the same cart. Without a cart in this tab, the page stays as it is.
+  useEffect(() => {
+    if (!expired || cancelled || busy || cancelling || leftOnExpiry.current) return
+    leftOnExpiry.current = true
+    ;(async () => {
+      try { await load(undefined,undefined,'DELETE') } catch {}
+      backToBooking('expired')
+    })()
+  },[expired,cancelled,busy,cancelling])
   const nights = booking ? (Date.parse(booking.departure) - Date.parse(booking.arrival)) / 86400000 : 0
   const subtotals = { plot:0, room:0, tent:0, gear:0 }
   for (const item of booking?.items ?? []) subtotals[item.kind === 'gear' ? (item.is_tent ? 'tent' : 'gear') : item.kind] += item.amount
@@ -207,6 +266,7 @@ export function PaymentScreen({id}) {
   const code = booking?.reference || booking?.id
   return <div className="camp-home customer-compact payment-home">
     {busy && <PendingScreen label="กำลังส่งและตรวจสลิปซ้ำ…"/>}
+    {leaving && <PendingScreen label={leaving === 'expired' ? 'หมดเวลาชำระเงิน กำลังกลับไปหน้าจอง…' : 'กำลังกลับไปหน้าจอง…'}/>}
     <CampHeader page="flow" onCampInfo={menuActions.onCampInfo} onZoneDetails={menuActions.onZoneDetails}/>
     <PageHero aria-label={t('ขั้นตอนการจอง')}><BookingSteps current={done ? 4 : 3}/></PageHero>
     <main className="camp-shell payment-shell">

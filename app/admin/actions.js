@@ -7,7 +7,8 @@ import { authenticate, clearSession, isAdmin, isStaff, setManagerPassword } from
 import { database, transaction } from '../../lib/db'
 import { saveAdminTranslations } from '../../lib/admin-translations'
 import {claimUpload,lockStorage,ensureStorage,storageId,StorageError} from '../../lib/storage'
-import { codePattern, integer } from '../../lib/camp'
+import { codePattern, integer, today } from '../../lib/camp'
+import { releaseExpiredAddons } from '../../lib/addon-store'
 import { adminUrl, inventorySections } from './navigation'
 import { liveAllocation, uploadMime } from '../../lib/payment-rules'
 import { isTent } from '../../lib/rentals'
@@ -16,6 +17,7 @@ import { normalizeZoneFeatures, zoneFeatureGroups } from '../../lib/zone-feature
 import { readPhotoOrder, saveRoomPhotos } from '../../lib/room-photos'
 import { isCalendarDate } from '../../lib/booking-dates'
 import { wholeCampCode, wholeCampGuestLimit, wholeCampRateFields } from '../../lib/whole-camp'
+import { paymentMinutesMax, paymentMinutesMin } from '../../lib/payment-time'
 
 async function requireAdmin() {
   if (!(await isAdmin())) redirect('/admin')
@@ -107,6 +109,16 @@ export async function unlockPhone(data) { return inPlace(async () => {
 export async function saveSlipCheck(data) { return inPlace(async () => {
   await requireAdmin()
   await database().execute('UPDATE settings SET slip_duplicate_check=? WHERE id=1',[data.get('slipDuplicateCheck') === 'on' ? 1 : 0])
+  redirect(adminUrl('payment',{saved:'payment'}))
+})}
+
+// Minutes a guest has to transfer and send the slip, for a new booking and for equipment added later (lib/payment-time.js).
+// Kept in camp_options, so the camp can change it at any time without a release; bookings already waiting keep their time.
+export async function savePaymentMinutes(data) { return inPlace(async () => {
+  await requireAdmin()
+  const minutes = Number(data.get('paymentMinutes'))
+  if (!integer(minutes,paymentMinutesMin,paymentMinutesMax)) redirect(adminUrl('payment',{error:'invalid'}))
+  await database().execute("INSERT INTO camp_options(option_key,value_json) VALUES ('paymentMinutes',?) ON DUPLICATE KEY UPDATE value_json=VALUES(value_json)",[JSON.stringify(minutes)])
   redirect(adminUrl('payment',{saved:'payment'}))
 })}
 
@@ -398,9 +410,9 @@ async function saveInventoryRow(data) {
         if (!current || !original || current.kind !== kind) return {error:'invalid'}
         const [[{ peak }]] = await connection.execute(
           `SELECT COALESCE(MAX(used),0) AS peak FROM (
-             SELECT SUM(quantity) AS used FROM allocations a WHERE code = ? AND night >= CURRENT_DATE
+             SELECT SUM(quantity) AS used FROM allocations a WHERE code = ? AND night >= ?
                AND ${liveAllocation} GROUP BY night
-           ) nightly`, [code])
+           ) nightly`, [code,today()]) // Thai date, not the database session's
         if (stock < Number(peak)) return {error:'stock'}
         await connection.execute(
           `UPDATE inventory SET zone=?,name=?,detail=?,price=?,stock=?,active=?,is_tent=?,tent_discount_per_guest=?,tent_discount_guest_limit=?,tent_discount_tiers=?,tent_discount_scope=?,tent_discount_blocks=?,plot_features=?,room_base_guests=?,room_max_guests=?,room_extra_guest_price=? WHERE code=?`,
@@ -428,5 +440,7 @@ async function saveInventoryRow(data) {
 
 // The form goes to the returned address itself, without scrolling, so the list stays where it was.
 export async function saveInventory(data) {
+  // An addition whose payment time ran out must not count as stock in use when the stock is lowered.
+  await releaseExpiredAddons()
   return await saveInventoryRow(data)
 }

@@ -72,11 +72,12 @@ async function rentalPhotos(row, name) {
 function Counter({row, quantity, adjust, price, onView}) {
   const {t} = useI18n()
   const max = Math.min(100, Number(row.available))
-  return <div className="rental-equipment">
+  // Nothing left to rent on the chosen nights: the row is greyed out and says so (− stays usable to take back a pick).
+  return <div className="rental-equipment" data-unavailable={max === 0 || undefined}>
     <div className="rental-product">{hasRentalPhoto(row) && onView
       ? <button type="button" className="rental-photo-button" aria-label={t('ดูรูปใหญ่ {name}',{name:t(row.name)})} aria-haspopup="dialog"
           onClick={event => onView(row,event.currentTarget)}><RentalPhoto row={row}/><span className="rental-photo-zoom" aria-hidden="true"><CustomerIcon name="expand"/></span></button>
-      : <RentalPhoto row={row}/>}<span>{t(row.name)}<small>{price}</small>{max === 0 && <small>{t('ไม่ว่าง')}</small>}</span></div>
+      : <RentalPhoto row={row}/>}<span>{t(row.name)}<small>{price}</small>{max === 0 && <small className="rental-unavailable">{t('อุปกรณ์ไม่ว่างให้เช่า')}</small>}</span></div>
     <div className="guest-counter">
       <button type="button" aria-label={t('ลด {name}',{name:t(row.name)})} disabled={quantity === 0}
         onClick={() => adjust(row.code, -1, max)}><CustomerIcon name="minus"/></button>

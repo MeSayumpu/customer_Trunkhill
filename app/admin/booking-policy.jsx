@@ -2,6 +2,7 @@
 import { AdminIcon } from './admin-icon'
 import {rescheduleLimit,rescheduleNotice} from '../../lib/booking-dates'
 import {database} from '../../lib/db'
+import {today} from '../../lib/camp'
 import {ActionForm} from '../pending-ui'
 import {saveBookingPolicy,addRescheduleBlackout,deleteRescheduleBlackout} from './actions'
 import {blackoutRange} from '../../lib/reschedule-blackout'
@@ -15,7 +16,7 @@ export async function BookingPolicy(){
  const limit=settings.reschedule_limit??rescheduleLimit
  const saved=(await campOptions()).rescheduleNote
  const note={th:saved?.th||'',en:saved?.en||''}
- const [blackouts]=await database().query("SELECT id,label,DATE_FORMAT(start_date,'%Y-%m-%d') AS start_date,DATE_FORMAT(end_date,'%Y-%m-%d') AS end_date,end_date<CURRENT_DATE AS past FROM reschedule_blackouts ORDER BY start_date,id")
+ const [blackouts]=await database().query("SELECT id,label,DATE_FORMAT(start_date,'%Y-%m-%d') AS start_date,DATE_FORMAT(end_date,'%Y-%m-%d') AS end_date,end_date<? AS past FROM reschedule_blackouts ORDER BY start_date,id",[today()])
  return <section className="panel stack admin-content"><h2>เงื่อนไขการเลื่อนการจอง</h2>
   <ActionForm action={saveBookingPolicy} className="stack">
    <label>จำนวนครั้งที่เลื่อนได้ต่อการจอง<input name="rescheduleLimit" type="number" min="0" max="255" step="1" required defaultValue={limit}/></label>

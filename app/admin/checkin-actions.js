@@ -6,6 +6,8 @@ import { isStaff } from '../../lib/auth'
 import { today } from '../../lib/camp'
 import { transaction } from '../../lib/db'
 import { adminUrl } from './navigation'
+import { removeCheckinItem } from '../../lib/checkin-items'
+import { releaseExpiredAddons } from '../../lib/addon-store'
 import { checkinAdded, checkinFilters, checkinGear, checkinGuestMax, checkinItemMax, checkinNights, checkinNoteMax, checkinPosition } from './checkin-data'
 
 const whole = (value, max) => {
@@ -31,6 +33,7 @@ export async function saveCheckin(id, query, _state, form) { return inPlace(asyn
     if (quantity > 0) wanted.set(code,quantity)
   }
 
+  await releaseExpiredAddons()
   const error = await transaction(async connection => {
     const [[booking]] = await connection.execute('SELECT id,status,arrival,departure,adults,children,seniors FROM bookings WHERE id=? FOR UPDATE',[id])
     if (!booking || booking.status !== 'confirmed') return 'รายการจองนี้ไม่สามารถ Check-in ได้'
@@ -74,4 +77,15 @@ export async function saveCheckin(id, query, _state, form) { return inPlace(asyn
   })
   if (error) return { error }
   redirect(adminUrl('checkin',{ ...checkinFilters(query),...checkinPosition(query),view:id,saved:'checkin' }))
+})}
+
+// Equipment added at check-in taken off again before check-out (a wrong item or quantity): see lib/checkin-items.js.
+// To change a quantity the admin removes the line and adds the right amount in the form above.
+export async function deleteCheckinItem(id, query, form) { return inPlace(async () => {
+  if (!(await isStaff())) redirect('/admin')
+  const item = Number(form.get('item'))
+  const back = extra => adminUrl('checkin',{ ...checkinFilters(query),...checkinPosition(query),view:id,...extra })
+  if (typeof id !== 'string' || !/^[A-F0-9]{20}$/.test(id) || !Number.isInteger(item) || item < 1) redirect(back({ addonError:'ไม่พบรายการอุปกรณ์นี้' }))
+  const error = await transaction(connection => removeCheckinItem(connection,id,item))
+  redirect(back(error ? { addonError:error } : { saved:'checkin' }))
 })}

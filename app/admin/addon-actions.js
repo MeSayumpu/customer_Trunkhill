@@ -38,7 +38,12 @@ export async function reviewBookingAddon(data) { return inPlace(async () => {
   url.searchParams.delete('saved'); url.searchParams.delete('addonError')
   try {
     if (!Number.isSafeInteger(id) || id < 1) throw new CampError('ไม่พบรายการเพิ่มอุปกรณ์')
-    await reviewAddon(id,String(data.get('decision')))
+    // Undo of only some items (addon-return.jsx): [{host,code,quantity}].
+    let returned = null
+    if (data.get('items')) {
+      try { returned = JSON.parse(String(data.get('items'))) } catch { throw new CampError('ข้อมูลอุปกรณ์ไม่ถูกต้อง กรุณาเลือกใหม่') }
+    }
+    await reviewAddon(id,String(data.get('decision')),returned)
     url.searchParams.set('saved','addon')
   } catch (error) {
     if (!(error instanceof CampError)) throw error

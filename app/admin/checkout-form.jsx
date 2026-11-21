@@ -1,5 +1,7 @@
 'use client'
 
+import { formatDate } from '../../lib/date-format'
+import { shiftDate } from '../../lib/booking-dates'
 import { AdminIcon } from './admin-icon'
 
 import Link, { ActionForm, useInPlaceActionState } from '../pending-ui'
@@ -47,7 +49,7 @@ function CheckoutTotals({total, added = 0, guest = 0, discount = 0, electricity,
   </dl>
 }
 
-export function CheckoutForm({action, booking, lodging, savedFormula, currentFormula, qr, canCharge, review}) {
+export function CheckoutForm({action, booking, lodging, savedFormula, currentFormula, qr, canCharge, review, earlyFrom, departure}) {
   const [saveState, save, saving] = useInPlaceActionState(action,null)
   const [completeState, complete, completing] = useInPlaceActionState(action,null)
   const savedCharges = savedCheckoutCharges(booking)
@@ -237,6 +239,7 @@ export function CheckoutForm({action, booking, lodging, savedFormula, currentFor
         <input type="hidden" name="intent" value="complete"/>
         {extra > 0 && <label className="checkbox"><input type="checkbox" name="received" required/>ตรวจสอบและได้รับยอดชำระเพิ่ม {baht(extra)} แล้ว</label>}
         {completeState?.error && <p className="notice error" role="alert">{completeState.error}</p>}
+        {earlyFrom && <p className="notice">ออกก่อนกำหนด: เมื่อยืนยัน ระบบจะคืนล็อก ห้อง และอุปกรณ์ของคืนวันที่ {formatDate(earlyFrom)}{earlyFrom < shiftDate(departure,-1) ? ' – ' + formatDate(shiftDate(departure,-1)) : ''} ให้ลูกค้าอื่นจองได้</p>}
         <p className="small muted">ยืนยันแล้วจะแก้ไขยอดของรายการนี้ไม่ได้อีก</p>
         <div className="checkout-step-actions">
           <button type="button" className="button secondary" disabled={completing} onClick={() => setWanted(1)}><AdminIcon name="back"/> ย้อนกลับไปแก้ไขยอด</button>

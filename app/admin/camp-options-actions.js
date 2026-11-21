@@ -6,7 +6,7 @@ import {database,transaction} from '../../lib/db'
 import {saveAdminTranslations} from '../../lib/admin-translations'
 import {campOptions} from '../../lib/camp-options'
 import {revalidatePath} from 'next/cache'
-import {facilityCategories,heroCategory} from '../../lib/camp-options'
+import {facilityCategories,heroCategory,heroMedia} from '../../lib/camp-options'
 import {guestRateLineMax,guestRateLinesMax,guestTypeKeys,guestTypeTextMax,normalizeGuestRate} from '../../lib/guest-types'
 import {contactChannels,parseCoordinates,validContact,validLink,isGoogleMapsLink} from '../../lib/camp-contacts'
 import {trunkboxTextMax} from '../../lib/trunkbox-text'
@@ -132,11 +132,14 @@ export async function saveHeroMedia(data){ return inPlace(async () => {
     saved=await transaction(async db=>{
       await lockStorage(db)
       const [[asset]]=await db.execute('SELECT mime FROM storage_assets WHERE id=?',[storageId(value)])
-      const kind=asset?.mime?.startsWith('video/')?'video':'image'
-      const file=await claimUpload(db,value,'admin',kind)
+      // A photo can be marked as a 360° panorama (2:1); it is then shown as a turning 3D view.
+      const kind=asset?.mime?.startsWith('video/')?'video':data.get('panorama')==='on'?'panorama':'image'
+      const file=await claimUpload(db,value,'admin',kind==='video'?'video':'image')
       await db.execute('DELETE FROM facility_media WHERE category=?',[heroCategory])
       const [result]=await db.execute('INSERT INTO facility_media(category,mime,content) VALUES (?,?,?)',[heroCategory,file.mime,file.content])
-      await db.execute("INSERT INTO camp_options(option_key,value_json) VALUES ('hero',?) ON DUPLICATE KEY UPDATE value_json=VALUES(value_json)",[JSON.stringify({id:Number(result.insertId),kind})])
+      // A new file keeps the current filter choice (saveHeroFilter).
+      const previous=await heroMedia(db)
+      await db.execute("INSERT INTO camp_options(option_key,value_json) VALUES ('hero',?) ON DUPLICATE KEY UPDATE value_json=VALUES(value_json)",[JSON.stringify({id:Number(result.insertId),kind,filter:previous?.filter??true})])
       await ensureStorage(db)
       return true
     })
@@ -153,5 +156,16 @@ export async function removeHeroMedia(){ return inPlace(async () => {
     await db.execute('DELETE FROM facility_media WHERE category=?',[heroCategory])
   })
   for(const path of ['/','/review','/payment','/booking'])revalidatePath(path)
+  redirect(heroUrl({saved:'settings'}))
+})}
+// The dark-to-light green filter over the band's media: on (the default, keeps white text easy to read) or off
+// (the photo or video as it is).
+export async function saveHeroFilter(data){ return inPlace(async () => {
+  await guard()
+  const media=await heroMedia()
+  if(media){
+    await database().execute("UPDATE camp_options SET value_json=? WHERE option_key='hero'",[JSON.stringify({id:media.id,kind:media.kind,filter:data.get('filter')==='on'})])
+    for(const path of ['/','/review','/payment','/booking'])revalidatePath(path)
+  }
   redirect(heroUrl({saved:'settings'}))
 })}

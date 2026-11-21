@@ -516,8 +516,9 @@
 .admin-ui .blackout-list small { color:#66776e; }
 /* Customer banner preview: same dark-to-light green filter as .booking-hero.has-media */
 .admin-ui .hero-media-preview { position:relative; isolation:isolate; overflow:hidden; display:grid; place-items:center; min-height:150px; border-radius:14px; color:#f6f1e4; font-weight:600; font-size:.9rem; text-align:center; background:linear-gradient(180deg,#1d4634 0%,#245039 60%,#2b5a42 100%); }
-.admin-ui .hero-media-preview :is(img,video) { position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; }
-.admin-ui .hero-media-preview:has(img,video)::before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg,rgba(17,46,33,.94) 0%,rgba(29,70,52,.78) 50%,rgba(43,90,66,.5) 100%); }
+.admin-ui .hero-media-preview :is(img,video,canvas) { position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; }
+.admin-ui .hero-media-preview:not([data-filter="off"]):has(img,video,canvas)::before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg,rgba(17,46,33,.94) 0%,rgba(29,70,52,.78) 50%,rgba(43,90,66,.5) 100%); }
+.admin-ui .hero-media-preview[data-filter="off"] > span { text-shadow:0 1px 3px rgba(0,0,0,.55); }
 /* Guest type texts: Thai and English side by side, stacked on phones. */
 .guest-type-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 14px; }
 @media (max-width:640px) { .guest-type-fields { grid-template-columns:1fr; } }
@@ -675,6 +676,20 @@
 .admin-ui .booking-detail-bill .admin-detail-total strong { font-size:18px; color:#173b2c; }
 .admin-ui .booking-detail-section .booking-time-field { margin:0; }
 .admin-ui .booking-detail-section .admin-slip-preview { width:min(100%,380px); margin:0 auto; border:1px solid #dfe7ee; border-radius:10px; }
+/* Booking slip and added-equipment slip side by side (one column on a phone). */
+.admin-ui .booking-slips { display:grid; gap:12px; align-items:start; }
+.admin-ui .booking-slips-pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.admin-ui .booking-slip { display:grid; gap:10px; min-width:0; }
+.admin-ui .booking-slips-pair .booking-slip { padding:12px; border:1px solid #dfe7ee; border-radius:12px; background:#fff; }
+.admin-ui .booking-slips-pair .booking-slip-addon { border-color:#e2b93b; background:#fffdf5; }
+.admin-ui .booking-slip .booking-detail-head .button { min-height:32px; padding:4px 12px; font-size:13px; }
+.admin-ui .booking-slip p { margin:0; }
+.admin-ui .booking-slip-lines { display:grid; gap:4px; font-size:13px; }
+.admin-ui .booking-slip-lines .checkout-line { display:flex; justify-content:space-between; gap:10px; }
+.admin-ui .booking-slip-lines small { color:#4f6475; }
+.admin-ui .booking-slips-pair .admin-slip-preview { width:100%; }
+.admin-ui .admin-detail-actions:has(> form) { gap:8px; flex-wrap:wrap; }
+@media(max-width:640px) { .admin-ui .booking-slips-pair { grid-template-columns:1fr; } }
 .admin-ui .admin-dialog>.booking-note-form { margin:0 16px 16px; }
 .admin-ui .admin-dialog>section.panel { margin:0 16px 16px; }
 .admin-ui .admin-detail-actions { position:sticky; bottom:0; z-index:1; display:flex; justify-content:flex-end; padding:12px 16px;
@@ -701,6 +716,9 @@
 .admin-ui .checkin-gear li[data-picked] { border-color:#1f6a47; background:#f1f8f4; }
 .admin-ui .checkin-gear li>div:first-child { display:grid; min-width:0; }
 .admin-ui .checkin-gear small { color:#62788b; }
+.admin-ui .checkin-gear li[data-unavailable] { background:#f2f4f6; border-color:#dde3e8; border-style:dashed; }
+.admin-ui .checkin-gear li[data-unavailable] strong { color:#8796a3; }
+.admin-ui .gear-unavailable { justify-self:start; margin-top:3px; padding:1px 8px; border-radius:999px; background:#fdecec; color:#b42318; font-size:.75rem; font-weight:600; }
 .admin-ui .checkin-stepper { display:flex; align-items:center; gap:6px; flex:none; }
 .admin-ui .checkin-stepper .button { width:38px; min-width:38px; min-height:38px; padding:0; font-size:18px; line-height:1; justify-content:center; }
 .admin-ui .checkin-stepper output { min-width:26px; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; }
@@ -829,3 +847,15 @@
 }
 .admin-ui .booking-note-form textarea { font-family:inherit; line-height:1.5; }
 .admin-ui .admin-dialog>.booking-note-form,.admin-ui .admin-dialog>.booking-time-field { margin-inline:12px; }
+
+/* Check-in: equipment already added, each line with its remove button (checkin-form.jsx AddedLine). */
+.admin-ui .checkin-added-line { align-items:center; }
+.admin-ui .checkin-added-actions { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.admin-ui .checkin-added-actions .button { min-height:32px; padding:4px 12px; font-size:13px; }
+.admin-ui .checkin-added-confirm { display:inline-flex; gap:6px; }
+
+/* Unpaid booking still inside its payment window (pay-countdown.jsx): status pill with the time left under it. */
+.admin-ui .admin-status-stack { display:inline-flex; flex-direction:column; align-items:flex-start; gap:4px; }
+.admin-ui .pay-countdown { color:#8a5a00; font-size:.8rem; font-variant-numeric:tabular-nums; }
+.admin-ui .pay-countdown[data-over] { color:#8796a3; }
+.admin-ui .notice .pay-countdown { font-size:.9rem; color:inherit; }

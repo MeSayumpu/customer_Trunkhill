@@ -76,17 +76,83 @@ try {
   await createAdminAddon(id,{ items:[{ host:plot2, code:gear, quantity:1 }], pay:'paid', note:'', expectedAmount:one.amount, requestKey:randomUUID() })
   assert.equal(Number((await row(`SELECT ${addonCheckoutAmount('b.id')} AS due FROM bookings b WHERE b.id=?`,[id])).due),quote.amount,'paid ones are not collected again')
 
-  // Only the newest can be undone; undoing it returns the booking to the state before it.
+  // Any addition can be undone, not only the newest. The older one first: its tents and lamps come off, the newer lamp stays.
   const [latest, first] = await bookingAddons(id)
-  await rejects(reviewAddon(first.id,'undo'),/ใหม่กว่า/)
-  await reviewAddon(latest.id,'undo')
-  assert.equal((await row('SELECT quantity FROM booking_lines WHERE booking=? AND code=?',[id,gear])).quantity,2)
-  assert.equal((await row('SELECT quantity FROM booking_rentals WHERE booking=? AND host=? AND code=?',[id,plot2,gear])),undefined)
   await reviewAddon(first.id,'undo')
+  booking = await row('SELECT total,tent_discount FROM bookings WHERE id=?',[id])
+  assert.deepEqual({ ...booking },{ total:3000 + one.amount, tent_discount:0 })
+  assert.equal((await row('SELECT quantity FROM booking_lines WHERE booking=? AND code=?',[id,gear])).quantity,1)
+  assert.equal((await row('SELECT COUNT(*) AS n FROM allocations WHERE booking=? AND code=?',[id,tent])).n,0)
+  assert.equal(Number((await row(`SELECT ${addonCheckoutAmount('b.id')} AS due FROM bookings b WHERE b.id=?`,[id])).due),0)
+  await reviewAddon(latest.id,'undo')
   booking = await row('SELECT total,tent_discount FROM bookings WHERE id=?',[id])
   assert.deepEqual({ ...booking },{ total:3000, tent_discount:0 })
   assert.equal((await row('SELECT COUNT(*) AS n FROM allocations WHERE booking=? AND code IN (?,?)',[id,tent,gear])).n,0)
   assert.equal((await row('SELECT COUNT(*) AS n FROM booking_lines WHERE booking=?',[id])).n,2)
+
+  // Two tents on one lock, added one at a time: the first earns the lock's discount, the second nothing more. Undoing the
+  // first leaves the discount with the second, so the second (collected at check-out) now carries it.
+  const lock = [plot,plot2].sort()[0]
+  async function addTent() {
+    const now = await adminAddonOptions(id)
+    const tentQuote = addonQuote({ ...now, additions:[{ host:lock, code:tent, quantity:1 }], booking:now.pricing })
+    await createAdminAddon(id,{ items:[{ host:lock, code:tent, quantity:1 }], pay:'checkout', note:'', expectedAmount:tentQuote.amount, requestKey:randomUUID() })
+    return tentQuote
+  }
+  const firstTent = await addTent(), secondTent = await addTent()
+  assert.ok(firstTent.discountChange > 0 && secondTent.discountChange === 0,'the second tent earns nothing more')
+  const [secondRow, firstRow] = await bookingAddons(id)
+  await reviewAddon(firstRow.id,'undo')
+  booking = await row('SELECT total,tent_discount FROM bookings WHERE id=?',[id])
+  assert.deepEqual({ ...booking },{ total:3000 + firstTent.amount, tent_discount:firstTent.discountChange },'as if only one tent was ever added')
+  const carried = await row('SELECT amount,discount_change FROM booking_addons WHERE id=?',[secondRow.id])
+  assert.deepEqual({ ...carried },{ amount:firstTent.amount, discount_change:firstTent.discountChange })
+  assert.equal(Number((await row(`SELECT ${addonCheckoutAmount('b.id')} AS due FROM bookings b WHERE b.id=?`,[id])).due),firstTent.amount)
+  await reviewAddon(secondRow.id,'undo')
+  booking = await row('SELECT total,tent_discount FROM bookings WHERE id=?',[id])
+  assert.deepEqual({ ...booking },{ total:3000, tent_discount:0 })
+
+  // A discount that would have to move onto an addition already paid cannot: the older one is refused until the newer is undone.
+  await addTent()
+  const now = await adminAddonOptions(id)
+  const paidTent = addonQuote({ ...now, additions:[{ host:lock, code:tent, quantity:1 }], booking:now.pricing })
+  await createAdminAddon(id,{ items:[{ host:lock, code:tent, quantity:1 }], pay:'paid', note:'', expectedAmount:paidTent.amount, requestKey:randomUUID() })
+  const [paidRow, checkoutRow] = await bookingAddons(id)
+  await rejects(reviewAddon(checkoutRow.id,'undo'),/ส่วนลดเต็นท์/)
+  await reviewAddon(paidRow.id,'undo')
+  await reviewAddon(checkoutRow.id,'undo')
+  booking = await row('SELECT total,tent_discount FROM bookings WHERE id=?',[id])
+  assert.deepEqual({ ...booking },{ total:3000, tent_discount:0 })
+  await db.execute("DELETE FROM booking_addons WHERE booking=? AND status='cancelled'",[id])
+
+  // Giving back only some items: one lamp of two, then one tent (its discount goes with it), then the rest.
+  const due = async () => Number((await row(`SELECT ${addonCheckoutAmount('b.id')} AS due FROM bookings b WHERE b.id=?`,[id])).due)
+  const mixed = [{ host:lock, code:tent, quantity:2 },{ host:lock, code:gear, quantity:2 }]
+  const mixOptions = await adminAddonOptions(id)
+  const mixQuote = addonQuote({ ...mixOptions, additions:mixed, booking:mixOptions.pricing })
+  await createAdminAddon(id,{ items:mixed, pay:'checkout', note:'', expectedAmount:mixQuote.amount, requestKey:randomUUID() })
+  const [mix] = await bookingAddons(id)
+  await rejects(reviewAddon(mix.id,'undo',[{ host:lock, code:gear, quantity:3 }]),/มากกว่าที่เพิ่มไว้/)
+  await rejects(reviewAddon(mix.id,'undo',[{ host:plot2 === lock ? plot : plot2, code:gear, quantity:1 }]),/มากกว่าที่เพิ่มไว้/)
+  await reviewAddon(mix.id,'undo',[{ host:lock, code:gear, quantity:1 }])
+  booking = await row('SELECT total,tent_discount FROM bookings WHERE id=?',[id])
+  assert.equal(booking.total,3000 + mixQuote.amount - 40 * 3,'one lamp for 3 nights off')
+  assert.equal(booking.tent_discount,mixQuote.discountChange)
+  let kept = await row('SELECT items,amount,discount_change FROM booking_addons WHERE id=?',[mix.id])
+  assert.deepEqual(JSON.parse(kept.items).map(item => [item.code,item.quantity]).sort(),[[tent,2],[gear,1]].sort())
+  assert.equal(kept.amount,mixQuote.amount - 120)
+  assert.equal(await due(),kept.amount,'check-out collects what is left')
+  assert.equal(Number((await row('SELECT SUM(quantity) AS n FROM allocations WHERE booking=? AND code=?',[id,gear])).n),3,'one lamp a night')
+  await reviewAddon(mix.id,'undo',[{ host:lock, code:tent, quantity:1 }])
+  const oneTent = addonQuote({ ...mixOptions, additions:[{ host:lock, code:tent, quantity:1 },{ host:lock, code:gear, quantity:1 }], booking:mixOptions.pricing })
+  booking = await row('SELECT total,tent_discount FROM bookings WHERE id=?',[id])
+  assert.deepEqual({ ...booking },{ total:3000 + oneTent.amount, tent_discount:oneTent.discountChange },'as if one tent and one lamp were added')
+  kept = await row('SELECT amount,discount_change FROM booking_addons WHERE id=?',[mix.id])
+  assert.deepEqual({ ...kept },{ amount:oneTent.amount, discount_change:oneTent.discountChange })
+  await reviewAddon(mix.id,'undo',[{ host:lock, code:tent, quantity:1 },{ host:lock, code:gear, quantity:1 }])
+  assert.equal(await row('SELECT id FROM booking_addons WHERE id=?',[mix.id]),undefined,'all of it: the whole addition goes')
+  booking = await row('SELECT total,tent_discount FROM bookings WHERE id=?',[id])
+  assert.deepEqual({ ...booking },{ total:3000, tent_discount:0 })
 
   // A customer's addition with its slip: approved stays, rejected comes off.
   const customerQuote = addonQuote({ ...(await adminAddonOptions(id)), additions:[{ host:plot, code:gear, quantity:1 }], booking:options.pricing })

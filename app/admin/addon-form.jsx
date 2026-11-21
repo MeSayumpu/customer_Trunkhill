@@ -58,8 +58,11 @@ export function AdminAddonForm({ action, options }) {
     {gearTabs.map(([key]) => <ul className="checkin-gear" key={key} hidden={tab !== key}>{groups[key].map(row => {
       const quantity = picked[host]?.[row.code] || 0
       const left = row.available - pickedOf(row.code)
-      return <li key={row.code} data-picked={quantity > 0 || undefined}>
-        <div><strong>{row.name}</strong><small>{money(row.price)}/คืน · {row.available > 0 ? `ว่าง ${left}` : 'ไม่ว่างในคืนที่พัก'}</small></div>
+      // None free on the stay's nights (or all of it already picked for the other locks): greyed out and labelled.
+      const unavailable = row.available <= 0 || (left <= 0 && !quantity)
+      return <li key={row.code} data-picked={quantity > 0 || undefined} data-unavailable={unavailable || undefined}>
+        <div><strong>{row.name}</strong><small>{money(row.price)}/คืน{unavailable ? '' : ` · ว่าง ${left}`}</small>
+          {unavailable && <span className="gear-unavailable">อุปกรณ์ไม่ว่างให้เช่า</span>}</div>
         <div className="checkin-stepper">
           <button type="button" className="button secondary" aria-label={'ลด ' + row.name} disabled={!quantity} onClick={() => change(row.code,-1)}>−</button>
           <output aria-live="polite">{quantity}</output>

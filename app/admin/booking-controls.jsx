@@ -11,7 +11,7 @@ export function BookingFilters({filters,statuses,sorts,open:picked=false}) {
     <input type="hidden" name="section" value="bookings"/><input type="hidden" name="size" value={filters.size}/>
     <div className="booking-search-main">
       <label>ค้นหารายการจอง<input name="q" defaultValue={filters.q} maxLength={120} placeholder="ชื่อขึ้นต้น เบอร์โทร หรือรหัสจอง"/></label>
-      <label>สถานะ<select name="status" defaultValue={filters.status}><option value="">ทุกสถานะ</option>{Object.entries(statuses).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+      <label>สถานะ<select name="status" defaultValue={filters.status}><option value="all">ทุกสถานะ</option>{Object.entries(statuses).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
       <button className="button"><AdminIcon name="search"/>ค้นหา</button>
       <button className="button secondary booking-filter-toggle" type="button" aria-expanded={open} aria-controls="booking-extra-filters" onClick={()=>setOpen(!open)}>
         <AdminIcon name="filter"/>ตัวกรองเพิ่ม</button>
@@ -24,7 +24,7 @@ export function BookingFilters({filters,statuses,sorts,open:picked=false}) {
         <label>วันที่ส่งสลิป (โอนเงิน) ถึง<DateField name="madeTo" defaultValue={filters.madeTo}/></label>
         <label>ประเภทรายการ<select name="kind" defaultValue={filters.kind}><option value="">ทั้งหมด (ลาน/ห้อง &amp; อุปกรณ์)</option><option value="lodging">มีลาน / ห้องพัก</option><option value="rental">มีอุปกรณ์ / บริการเสริม</option></select></label>
         <label>เรียงลำดับ<select name="sort" defaultValue={filters.sort}>{Object.entries(sorts).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-        <Link href={adminUrl('bookings')} className="button secondary">ล้างตัวกรองทั้งหมด</Link>
+        <Link href={adminUrl('bookings',{status:'all'})} className="button secondary">ล้างตัวกรองทั้งหมด</Link>
       </div>
     </div>
     {((filters.from&&filters.to&&filters.from>filters.to)||(filters.madeFrom&&filters.madeTo&&filters.madeFrom>filters.madeTo))&&<p className="notice error">วันที่เริ่มต้องไม่อยู่หลังวันที่สิ้นสุด</p>}

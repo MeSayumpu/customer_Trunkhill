@@ -11,7 +11,7 @@ const gearTabs = [['tent','เต็นท์/ทาร์ป'],['gear','อุ�
 
 // Check-in form: actual guests, extra rental equipment (paid with the check-out bill), a note.
 // The same form stays usable after check-in, until check-out is confirmed, for equipment the guests ask for later.
-export function CheckinForm({action, booking, gear, nights, added, canCheckin, checkoutUrl, noteMax, guestMax, itemMax}) {
+export function CheckinForm({action, remove, booking, gear, nights, added, canCheckin, checkoutUrl, noteMax, guestMax, itemMax}) {
   const [state, save, saving] = useInPlaceActionState(action,null)
   const [guests, setGuests] = useState(() => Object.fromEntries(guestFields.map(([key]) => [key,String(booking[key])])))
   const [picked, setPicked] = useState({})
@@ -34,6 +34,12 @@ export function CheckinForm({action, booking, gear, nights, added, canCheckin, c
   return <div className="stack checkout-body">
     {checkedIn && <div className="notice checkin-done" role="status"><span><AdminIcon name="confirmed"/> Check-in แล้ว แก้ไขหรือเพิ่มอุปกรณ์ได้จนกว่าจะ Check-out</span>
       <Link className="button" href={checkoutUrl}>ไป Check-out <AdminIcon name="next"/></Link></div>}
+    {added.length > 0 && <section className="checkout-item stack">
+      <h3>อุปกรณ์ที่เพิ่มไว้แล้ว</h3>
+      {added.map(item => <AddedLine key={item.id} item={item} remove={booking.checked_out ? null : remove}/>)}
+      <div className="checkout-line checkout-item-total"><strong>รวมรอชำระตอน Check-out</strong><strong>{money(booking.added_amount)}</strong></div>
+      {!booking.checked_out && <p className="small muted">ใส่ผิด: กด “ลบ” แล้วเพิ่มจำนวนที่ถูกต้องใหม่ด้านล่าง สต๊อกและยอดรอชำระจะถูกคืนให้ทันที</p>}
+    </section>}
     <ActionForm action={save} className="stack">
       <input type="hidden" name="seen" value={added.length}/>
       <fieldset className="checkout-item checkout-charge-group stack">
@@ -59,8 +65,11 @@ export function CheckinForm({action, booking, gear, nights, added, canCheckin, c
           {/* Both lists stay in the form (the other one hidden), so what was picked on either tab is sent. */}
           {gearTabs.map(([key]) => <ul className="checkin-gear" key={key} hidden={tab !== key}>{groups[key].map(item => {
             const quantity = picked[item.code] || 0, limit = Math.min(item.available,itemMax)
-            return <li key={item.code} data-picked={quantity > 0 || undefined}>
-              <div><strong>{item.name}</strong><small>{money(item.price)}/คืน · {item.available > 0 ? `ว่าง ${item.available}` : 'ไม่ว่างในคืนที่พัก'}</small></div>
+            // None free on the nights left of the stay: greyed out and labelled.
+            const unavailable = item.available <= 0
+            return <li key={item.code} data-picked={quantity > 0 || undefined} data-unavailable={unavailable || undefined}>
+              <div><strong>{item.name}</strong><small>{money(item.price)}/คืน{unavailable ? '' : ` · ว่าง ${item.available}`}</small>
+                {unavailable && <span className="gear-unavailable">อุปกรณ์ไม่ว่างให้เช่า</span>}</div>
               <div className="checkin-stepper">
                 <button type="button" className="button secondary" aria-label={'ลด ' + item.name} disabled={!quantity} onClick={() => change(item.code,-1,limit)}>−</button>
                 <output aria-live="polite">{quantity}</output>
@@ -73,15 +82,25 @@ export function CheckinForm({action, booking, gear, nights, added, canCheckin, c
         </> : <p className="muted">ยังไม่มีอุปกรณ์ให้เช่าที่เปิดใช้งาน</p>}
         <div className="checkout-line checkout-item-total"><strong>ยอดอุปกรณ์ที่เพิ่มครั้งนี้</strong><strong>{money(extra)}</strong></div>
       </fieldset>
-      {added.length > 0 && <section className="checkout-item stack">
-        <h3>อุปกรณ์ที่เพิ่มไว้แล้ว</h3>
-        {added.map((item,index) => <div className="checkout-line" key={index}><span>{item.name} × {item.quantity} <small>({money(item.unit_price)} × {item.nights} คืน)</small></span><strong>{money(item.amount)}</strong></div>)}
-        <div className="checkout-line checkout-item-total"><strong>รวมรอชำระตอน Check-out</strong><strong>{money(booking.added_amount)}</strong></div>
-      </section>}
       <label>หมายเหตุ Check-in<textarea name="note" rows={2} maxLength={noteMax} value={note} onChange={event => setNote(event.target.value)}
         placeholder="เช่น ทะเบียนรถ เวลามาถึง"/></label>
       {state?.error && <p className="notice error" role="alert">{state.error}</p>}
       <button className="button" disabled={saving}>{saving ? 'กำลังบันทึก…' : checkedIn ? 'บันทึกการแก้ไข' : 'ยืนยัน Check-in'}</button>
     </ActionForm>
+  </div>
+}
+
+// One piece of equipment added at check-in, with a two-step remove (ลบ → ยืนยันลบ) so a slip of the finger does nothing.
+function AddedLine({item, remove}) {
+  const [asking,setAsking] = useState(false)
+  return <div className="checkout-line checkin-added-line">
+    <span>{item.name} × {item.quantity} <small>({money(item.unit_price)} × {item.nights} คืน)</small></span>
+    <span className="checkin-added-actions"><strong>{money(item.amount)}</strong>
+      {remove && (asking ? <ActionForm action={remove} className="checkin-added-confirm">
+        <input type="hidden" name="item" value={item.id}/>
+        <button className="button secondary admin-cancel">ยืนยันลบ</button>
+        <button type="button" className="button secondary" onClick={() => setAsking(false)}>ไม่ลบ</button>
+      </ActionForm> : <button type="button" className="button secondary" aria-label={'ลบ ' + item.name} onClick={() => setAsking(true)}>ลบ</button>)}
+    </span>
   </div>
 }

@@ -12,13 +12,13 @@ function csv(values) {
 const pageSize=2000
 async function* rows(filters,total,signal) {
   const encoder=new TextEncoder()
-  yield encoder.encode('\uFEFF'+csv(['รหัสจอง','ผู้จอง','เบอร์โทร','เช็กอิน','เช็กเอาต์','ยอดรวม','สถานะ','จำนวนครั้งที่เลื่อน','วันที่สร้างรายการ','หมายเหตุแอดมิน']))
+  yield encoder.encode('\uFEFF'+csv(['รหัสจอง','ผู้จอง','เบอร์โทร','เช็กอิน','เช็กเอาต์','ยอดรวม','สถานะ','จำนวนครั้งที่เปลี่ยนแปลง','วันที่สร้างรายการ','หมายเหตุแอดมิน']))
   // Pages are large because each one is found by skipping the rows before it: fewer pages, far less skipping.
   for(let offset=0;offset<total && !signal.aborted;offset+=pageSize) {
     const page=await bookingRows(filters,offset,pageSize)
     if(!page.length) return
     yield encoder.encode(page.map(row=>csv([row.reference||row.id,row.guest,"'"+row.phone,formatDate(row.arrival),formatDate(row.departure),row.total,
-      row.status==='pending' && row.submitted_at?'รอตรวจสลิป':statuses[row.status],row.reschedule_count,formatDateTime(row.created_at),row.admin_note??''])).join(''))
+      row.status==='pending' && row.submitted_at?'รอตรวจสลิป':statuses[row.status],row.changes_used,formatDateTime(row.created_at),row.admin_note??''])).join(''))
   }
 }
 export async function GET(request) {

@@ -1,3 +1,4 @@
+import { changesUsedSql } from '../../lib/addon-store'
 import {addMonths} from '../../lib/booking-window'
 import { purgeUnpaidBookings } from '../../lib/booking-cleanup'
 import { database } from '../../lib/db'
@@ -8,13 +9,19 @@ import { itemOrder } from '../../lib/rentals'
 
 export const bookingSorts = { newest:'ล่าสุด', oldest:'เก่าสุด', arrival:'วันเช็กอินใกล้สุด', total:'ยอดรวมมากที่สุด' }
 const orders = { newest:'b.created_at DESC,b.id DESC', oldest:'b.created_at ASC,b.id ASC', arrival:'b.arrival ASC,b.id ASC', total:'b.total DESC,b.id DESC' }
+// The list opens on the slips waiting to be checked. "ทุกสถานะ" is status=all (an empty value is dropped from links by
+// adminUrl). A link that already narrows the list another way (a booking, a search, dates) shows every status, so the
+// booking it points at is not hidden by that default.
+const statusKeys=['pending','review','confirmed','cancelled','all']
+const narrowing=['q','view','from','to','madeFrom','madeTo','kind']
 export function bookingFilters(query) {
-  const pending=['pending','review'].includes(query.status)
+  const status=statusKeys.includes(query.status) ? query.status : narrowing.some(key=>query[key]!==undefined) ? 'all' : 'review'
+  const pending=['pending','review'].includes(status)
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok'}).format(new Date())
   const defaults=query.from===undefined&&query.to===undefined&&!pending
   return {
     q:typeof query.q === 'string' ? query.q.trim().slice(0,120) : '',
-    status:['pending','review','confirmed','cancelled'].includes(query.status) ? query.status : '',
+    status,
     from:pending?'':isCalendarDate(query.from)?query.from:defaults?today:'', to:pending?'':isCalendarDate(query.to)?query.to:defaults?addMonths(today,3):'',
     // Day the booking was made (= when the customer was shown the QR to transfer), in Thai time.
     madeFrom:isCalendarDate(query.madeFrom)?query.madeFrom:'', madeTo:isCalendarDate(query.madeTo)?query.madeTo:'',
@@ -33,7 +40,7 @@ const addonReview="EXISTS (SELECT 1 FROM booking_addons x WHERE x.booking=b.id A
 //   payment row to be told apart (see effectiveStatus).
 function scope(filters,withPayment=false) {
   const clauses=[],values=[],found=[]
-  const {q,status,from,to,kind,madeFrom,madeTo}=filters
+  const {q,from,to,kind,madeFrom,madeTo}=filters,status=filters.status==='all'?'':filters.status
   let search=''
   if(q) {
     const escaped=q.replace(/[!%_]/g,'!$&')+'%'
@@ -73,8 +80,9 @@ export async function bookingRows(filters,offset=0,limit=filters.size) {
   const kept=scope(filters)
   // The page is picked from the bookings alone; payment, reference and item counts are read for its rows only,
   // not for every row skipped on the way to a later page.
-  const [rows]=await database().execute(`SELECT b.id,br.reference,b.guest,b.phone,b.arrival,b.departure,b.total,b.tent_discount,b.reschedule_count,b.created_at,b.admin_note,
+  const [rows]=await database().execute(`SELECT b.id,br.reference,b.guest,b.phone,b.arrival,b.departure,b.total,b.tent_discount,b.reschedule_count,${changesUsedSql('b')} AS changes_used,b.created_at,b.admin_note,
     ${effectiveStatus} AS status,p.submitted_at,p.mime AS slip_mime,(p.booking IS NOT NULL) AS payment_required,(p.slip IS NOT NULL) AS has_slip,
+    GREATEST(0,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),p.expires_at)) AS pay_seconds,
     EXISTS (SELECT 1 FROM booking_checkouts c WHERE c.booking=b.id AND c.completed_at IS NOT NULL) AS checked_out,
     (SELECT COUNT(*) FROM booking_lines l WHERE l.booking=b.id) AS item_count,
     (SELECT COUNT(*) FROM booking_addons x WHERE x.booking=b.id AND x.status='pending' AND x.submitted_at IS NOT NULL) AS addon_review,

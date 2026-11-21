@@ -79,7 +79,7 @@ export async function checkinDetail(id) {
 
 export async function checkinAdded(id, connection = database()) {
   const [rows] = await connection.execute(
-    'SELECT code,name,quantity,unit_price,nights,amount,created_at FROM booking_checkin_items WHERE booking=? ORDER BY id',[id])
+    'SELECT id,code,name,quantity,unit_price,nights,amount,created_at FROM booking_checkin_items WHERE booking=? ORDER BY id',[id])
   return rows
 }
 

@@ -13,7 +13,7 @@ import { BookingReview } from './booking-review'
 import { BookingSteps } from './booking-steps'
 import { PageHero } from './page-hero'
 import { CampHeader, campZoneLabel, MobileCampMenu, useCampDetails } from './camp-navigation'
-import { draftKey, readBookingDraft } from './booking-draft'
+import { adoptLeftBooking, clearBookingReturn, draftKey, paymentDraftKey, readBookingDraft, readBookingReturn, releaseLeftBooking } from './booking-draft'
 import { TentGlyph, TentList, TentMap } from './tent-map'
 import { readCamp as read } from './camp-request'
 import { CampLoader } from './camp-loader'
@@ -85,6 +85,8 @@ export default function CampPage({ review: initialReview = false, amendment = nu
   const [bookingError,setBookingError] = useState('')
   // Rows of the "choose again" dialog while a booking was refused for items that are not free; null = closed.
   const [unavailable,setUnavailable] = useState(null)
+  // Back from the payment page with everything still free: why the guest is here again ({reason, code}).
+  const [returnNotice,setReturnNotice] = useState(null)
   const [loading,setLoading] = useState(false)
   const [bookingBusy,setBookingBusy] = useState(false)
   const [receipt,setReceipt] = useState(null)
@@ -113,6 +115,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
         .filter(row => previous[row.code] && Number(row.available) > 0)
         .map(row => [row.code, Math.min(previous[row.code], Number(row.available))])) : {})
       setRentalsByLock(previous => keepSelection ? previous : {})
+      return data
     } catch (error) {
       if (!controller.signal.aborted) {
         setChecked(null)
@@ -145,6 +148,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
       void checkDates(booking.arrival,booking.departure,true)
       return ()=>activeCheck.current?.abort()
     }
+    adoptLeftBooking()
     const draft = readBookingDraft()
     const validDraft = draft?.arrival >= currentDate && dayCount(draft.arrival,draft.departure) >= 1 &&
       dayCount(draft.arrival,draft.departure) <= 30
@@ -160,7 +164,15 @@ export default function CampPage({ review: initialReview = false, amendment = nu
     }
     setArrival(start)
     setDeparture(end)
-    void checkDates(start,end,validDraft)
+    const returned = readBookingReturn()
+    // A saved cart (back from the payment page, or carried to the summary page) is checked against what is free now:
+    // anything someone else booked meanwhile is listed in the "not free" dialog instead of silently dropping out.
+    void releaseLeftBooking(returned).then(() => checkDates(start,end,validDraft))
+      .then(data => {
+        if (!data) return
+        if (returned) clearBookingReturn()
+        if (validDraft) reviewReturned(data,draft,returned)
+      })
     return () => activeCheck.current?.abort()
   }, [])
 
@@ -228,8 +240,8 @@ export default function CampPage({ review: initialReview = false, amendment = nu
   }
 
   async function changeDates(start, end) {
-    if (start === arrival && end === departure) return
-    if (!amendment && selected.length && !(await confirmClear(t('เปลี่ยนวันเข้าพัก?')))) return
+    if (start === arrival && end === departure) return true
+    if (!amendment && selected.length && !(await confirmClear(t('เปลี่ยนวันเข้าพัก?')))) return false
     activeCheck.current?.abort()
     setLoading(false)
     setAvailabilityError('')
@@ -238,6 +250,14 @@ export default function CampPage({ review: initialReview = false, amendment = nu
     setArrival(start)
     setDeparture(end)
     void checkDates(start,end,!!amendment)
+    return true
+  }
+  // After the dates are confirmed, the guest count comes next, while it is still empty. Not when rescheduling (the guests
+  // come with the booking) or with only Trunkbox rooms in play (guests are entered per room when a room is picked).
+  async function datesChosen(start, end) {
+    if (!(await changeDates(start,end)) || amendment || roomsOnlyMode || guestCount) return
+    // On the next frame: the date picker closes first, so only one popup is open.
+    requestAnimationFrame(() => { if (!guestDialog.current?.open) { guestDialog.current.showModal(); guestDialog.current.scrollTop = 0 } })
   }
 
   function changeBookingType(exclusive) {
@@ -324,8 +344,14 @@ export default function CampPage({ review: initialReview = false, amendment = nu
 
   function goReview() {
     // Plots are priced by the guests of the main picker, so a plot needs them even when a room already has guests.
-    if (!guestCount || plotNeedsGrownUp) {
-      setGuestWarning(guests.children > 0 && plotNeedsGrownUp ? 'children' : true)
+    // No guests yet: straight to the guest picker, no warning first.
+    if (!guestCount) {
+      guestDialog.current.showModal()
+      guestDialog.current.scrollTop = 0
+      return
+    }
+    if (plotNeedsGrownUp) {
+      setGuestWarning(guests.children > 0 ? 'children' : true)
       guestWarningDialog.current.showModal()
       return
     }
@@ -346,6 +372,31 @@ export default function CampPage({ review: initialReview = false, amendment = nu
       ...selected.map(row => ({code:row.code,label:label(row),ok:!failed.has(row.code),note:note(failed.get(row.code))})),
       ...error.unavailable.filter(item => !selected.some(row => row.code === item.code))
         .map(item => ({code:item.code,label:t(item.name),ok:false,note:note(item)})),
+    ]})
+  }
+
+  // Back from the payment page (the booking was cancelled, or its time ran out) with the cart put back as it was. What
+  // someone else booked meanwhile is listed in the same "not free" dialog; otherwise a short note says why.
+  function reviewReturned(data, draft, returned) {
+    const wanted = {}
+    const add = (code, quantity) => { if (quantity > 0) wanted[code] = (wanted[code] || 0) + quantity }
+    if (!draft.wholeCamp) for (const [code, quantity] of Object.entries(draft.counts || {})) add(code,quantity)
+    const hostPicked = host => draft.wholeCamp ? host === wholeCampCode : draft.counts?.[host] > 0
+    for (const [host, items] of Object.entries(draft.rentalsByLock || {})) {
+      if (hostPicked(host)) for (const [code, quantity] of Object.entries(items)) add(code,quantity)
+    }
+    const rows = Object.entries(wanted).map(([code, quantity]) => {
+      const row = data.inventory.find(item => item.code === code)
+      return { code, quantity, row, left:row ? Number(row.available) : 0 }
+    })
+    const wholeLost = draft.wholeCamp && !data.wholeCampAvailable
+    const failed = rows.filter(row => row.left < row.quantity)
+    if (!failed.length && !wholeLost) { if (returned) setReturnNotice(returned); return }
+    const label = ({ code, row, quantity }) => (row?.kind === 'plot' ? code : t(row?.name || code)) + (row?.kind === 'gear' ? ' × ' + quantity : '')
+    const note = ({ left, quantity }) => left >= quantity ? t('ยังว่าง') : left > 0 ? t('เหลือ {left} ต้องการ {wanted}',{left,wanted:quantity}) : t('ไม่ว่างแล้ว')
+    setUnavailable({ returned, stale:!returned, left:Object.fromEntries(failed.map(row => [row.code,row.left])), rows:[
+      ...(draft.wholeCamp ? [{ code:wholeCampCode, label:t(wholeCampName), ok:!wholeLost, note:wholeLost ? t('ไม่ว่างแล้ว') : t('ยังว่าง') }] : []),
+      ...rows.map(row => ({ code:row.code, label:label(row), ok:row.left >= row.quantity, note:note(row) })),
     ]})
   }
 
@@ -410,6 +461,8 @@ export default function CampPage({ review: initialReview = false, amendment = nu
       const {key,token} = request.current
       const booking = await read('/api/camp',{...payload,requestKey:key,paymentToken:token})
       sessionStorage.setItem('trunkhill-payment-' + booking.id,token)
+      // Kept with the booking: if it is cancelled or its time runs out, the payment page puts this cart back.
+      sessionStorage.setItem(paymentDraftKey(booking.id), JSON.stringify({ arrival, departure, guests, counts, zone, rentalsByLock, wholeCamp, roomGuests }))
       sessionStorage.removeItem(draftKey)
       request.current = null
       startNavigation(() => router.push('/payment?id=' + booking.id))
@@ -556,7 +609,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
         gear={allRows.filter(row => row.kind === 'gear' || (!wholeCamp && row.kind === 'room'))} rentalsByLock={rentalsByLock}
         onRetry={() => checkDates(arrival, departure, true)}
         settings={catalog?.settings}
-        amendment={amendment ? {guest:editGuest,setGuest:setEditGuest,phone:amendment.phone,quote:editQuote,save:saveAmendment,onBack:()=>setEditReview(false),noticeDays:amendment.booking.reschedule_notice_days,usedCount:amendment.booking.reschedule_count} : null}/>
+        amendment={amendment ? {guest:editGuest,setGuest:setEditGuest,phone:amendment.phone,quote:editQuote,save:saveAmendment,onBack:()=>setEditReview(false),noticeDays:amendment.booking.reschedule_notice_days,usedCount:amendment.booking.changes_used??amendment.booking.reschedule_count} : null}/>
     </main></> : <>
       {!amendment && <PageHero aria-labelledby="booking-title">
           {/* The tagline is switched on and off in admin (Settings › คำโปรยหน้าจอง); with both lines off, the steps sit at the top. */}
@@ -593,6 +646,12 @@ export default function CampPage({ review: initialReview = false, amendment = nu
 
           {availabilityError && <div className="notice error actions" role="alert"><span>{msg(availabilityError)}</span>
             <button className="button secondary" onClick={() => checkDates(arrival,departure,true)}>{t('ลองอีกครั้ง')}</button></div>}
+          {returnNotice && <div className="notice actions" role="status"><span>{returnNotice.reason === 'expired'
+            ? t('หมดเวลาชำระเงิน ระบบยกเลิกการจอง {code} แล้ว รายการที่เลือกไว้ยังอยู่ กดสรุปการจองเพื่อจองอีกครั้ง หากโอนเงินไปแล้ว กรุณาติดต่อแคมป์',{code:returnNotice.code})
+            : returnNotice.reason === 'left'
+            ? t('ออกจากหน้าชำระเงินก่อนส่งสลิป ระบบยกเลิกการจอง {code} และคืนล็อกแล้ว รายการที่เลือกไว้ยังอยู่ กดสรุปการจองเพื่อจองอีกครั้ง หากโอนเงินไปแล้ว กรุณาติดต่อแคมป์',{code:returnNotice.code})
+            : t('ยกเลิกการจอง {code} แล้ว รายการที่เลือกไว้ยังอยู่ แก้ไขหรือกดสรุปการจองเพื่อจองอีกครั้ง',{code:returnNotice.code})}</span>
+            <button className="button secondary" type="button" onClick={() => setReturnNotice(null)}>{t('ปิด')}</button></div>}
 
           <div className="mode-switch" role="group" aria-label={t('ประเภทการจอง')}>
             <button type="button" aria-pressed={mode === 'plots'} onClick={() => switchMode('plots')}>
@@ -653,7 +712,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
 
     <dialog ref={dateDialog} className="dialog booking-picker" aria-labelledby="date-title">
       <form method="dialog" className="dialog-close"><button className="icon-button" aria-label={t('ปิดตัวเลือกวันที่')}><CustomerIcon name="close"/></button></form>
-      {today && <DatePicker key={datePickerKey} dialog={dateDialog} arrival={arrival} departure={departure} today={today} bookingWindow={catalog?.settings.booking_window} onConfirm={changeDates}/>}
+      {today && <DatePicker key={datePickerKey} dialog={dateDialog} arrival={arrival} departure={departure} today={today} bookingWindow={catalog?.settings.booking_window} onConfirm={datesChosen}/>}
     </dialog>
     <dialog ref={guestDialog} className="dialog booking-picker" aria-labelledby="guest-title">
       <form method="dialog" className="dialog-close"><button className="icon-button" aria-label={t('ปิดตัวเลือกผู้เข้าพัก')}><CustomerIcon name="close"/></button></form>
@@ -686,6 +745,13 @@ export default function CampPage({ review: initialReview = false, amendment = nu
       <TentMap {...mapProps} large rows={mapRows} counts={mapCounts}/>
     </MapDialog>}
     {dialogs}
-    <UnavailableDialog rows={unavailable?.rows ?? null} onBack={chooseAgain}/>
+    <UnavailableDialog rows={unavailable?.rows ?? null} onBack={chooseAgain}
+      title={unavailable?.returned ? t('มีรายการที่ไม่ว่างแล้ว') : unavailable?.stale ? t('ล็อกหรืออุปกรณ์ที่คุณเลือกถูกจองไปแล้ว') : undefined}
+      message={unavailable?.stale ? t('ระหว่างที่เลือก มีผู้อื่นจองบางรายการไปก่อน รายการที่ยังว่างยังอยู่ในตะกร้า กรุณากลับไปเลือกใหม่')
+        : unavailable?.returned ? t(unavailable.returned.reason === 'expired'
+        ? 'หมดเวลาชำระเงิน ระบบยกเลิกการจอง {code} แล้ว ระหว่างนั้นมีผู้อื่นจองบางรายการไป รายการที่ยังว่างยังอยู่ในตะกร้า หากโอนเงินไปแล้ว กรุณาติดต่อแคมป์'
+        : unavailable.returned.reason === 'left'
+        ? 'ออกจากหน้าชำระเงินก่อนส่งสลิป ระบบยกเลิกการจอง {code} แล้ว ระหว่างนั้นมีผู้อื่นจองบางรายการไป รายการที่ยังว่างยังอยู่ในตะกร้า'
+        : 'ยกเลิกการจอง {code} แล้ว ระหว่างนั้นมีผู้อื่นจองบางรายการไป รายการที่ยังว่างยังอยู่ในตะกร้า',{code:unavailable.returned.code}) : undefined}/>
   </div>
 }

@@ -1,4 +1,5 @@
-import {campZones} from '../../lib/camp-options'
+import {campZones,paymentMinutes} from '../../lib/camp-options'
+import { paymentMinutesMax, paymentMinutesMin } from '../../lib/payment-time'
 import {addZone} from './camp-options-actions'
 import {ZoneStatusList} from './zone-status-list'
 import {TrunkboxTextSettings} from './trunkbox-text-settings'
@@ -12,7 +13,7 @@ import { EnglishField } from './english-field'
 import { money } from '../../lib/pricing'
 import { wholeCampCode, wholeCampName, wholeCampTiers } from '../../lib/whole-camp'
 import { WholeCampRateFields } from './whole-camp-rate-fields'
-import { saveInventory, savePaymentConfig, saveSettings, saveSlipCheck, saveWholeCampRates } from './actions'
+import { saveInventory, savePaymentConfig, savePaymentMinutes, saveSettings, saveSlipCheck, saveWholeCampRates } from './actions'
 import { TentDiscountForm } from './tent-discount-form'
 import { isTent } from '../../lib/rentals'
 import { adminSections, adminUrl, inventoryKinds } from './navigation'
@@ -262,6 +263,7 @@ export async function PaymentSettings() {
   const [[config]] = await database().query('SELECT recipient,bank_name,bank_account FROM payment_config WHERE id=1')
   const english = await adminTranslations()
   const [[{slip_duplicate_check:slipCheck}]] = await database().query('SELECT slip_duplicate_check FROM settings WHERE id=1')
+  const minutes = await paymentMinutes()
   return <section className="panel stack admin-content">
     <h2>รับชำระค่าจอง</h2>
     <p>แนบ QR สำหรับรับเงินของแคมป์ และระบุชื่อผู้รับที่ลูกค้าจะเห็นในหน้าชำระเงิน</p>
@@ -282,6 +284,13 @@ export async function PaymentSettings() {
     <ActionForm action={saveSlipCheck} className="admin-edit-form">
       <label className="checkbox"><input type="checkbox" name="slipDuplicateCheck" defaultChecked={!!slipCheck}/> เปิดการตรวจสลิปซ้ำ</label>
       <div className="admin-edit-footer"><button className="button"><AdminIcon name="save"/>บันทึกการตรวจสลิป</button></div>
+    </ActionForm>
+    <h3>เวลาชำระเงิน</h3>
+    <p>เวลาที่ลูกค้ามีสำหรับสแกน QR หรือโอน แล้วแนบสลิป นับจากกดยืนยันการจอง ใช้ทั้งการจองใหม่และการเพิ่มอุปกรณ์ภายหลัง ระหว่างนี้ระบบกันล็อกและอุปกรณ์ไว้ให้ เมื่อหมดเวลาโดยยังไม่ส่งสลิป ระบบจะคืนให้ผู้อื่นจองได้</p>
+    <ActionForm action={savePaymentMinutes} className="admin-edit-form">
+      <label>เวลาชำระเงิน (นาที)<input name="paymentMinutes" type="number" min={paymentMinutesMin} max={paymentMinutesMax} step="1" required defaultValue={minutes}/>
+        <small>ตั้งได้ {paymentMinutesMin}–{paymentMinutesMax} นาที มีผลกับรายการที่ทำหลังบันทึก รายการที่รอชำระอยู่แล้วใช้เวลาเดิม</small></label>
+      <div className="admin-edit-footer"><button className="button"><AdminIcon name="save"/>บันทึกเวลาชำระเงิน</button></div>
     </ActionForm>
   </section>
 }

@@ -2,7 +2,7 @@
 import { CustomerIcon } from '../customer-icon'
 
 import { BookingEditor } from './booking-editor'
-import { AddonEditor, AddonPaymentPanel, BookingAddons } from './booking-addon'
+import { AddonEditor, AddonPayment, AddonSentPanel, BookingAddons, leftAddon, waitingAddon } from './booking-addon'
 import { PageHero } from '../page-hero'
 import { RescheduleHistory } from './reschedule-history'
 
@@ -27,30 +27,43 @@ function BookingSummary({booking}) {
   // Lines arrive as plots, rooms, then rentals in the rental menu's order (itemOrder in lib/rentals).
   const lines = booking.lines
   const guests = guestTypes.map(([key,label]) => t(label) + ' ' + booking[key]).join(' · ')
-  return <section className="panel stack booking-summary" aria-labelledby="booking-summary-title">
-    <div className="section-head"><h2 id="booking-summary-title"><CustomerIcon name="receipt"/> {t('รายละเอียดการจอง')}</h2><div className="actions">
-      <span className="notice"><CustomerIcon name="calendar"/> {t('เลื่อน {used}/{limit} ครั้ง',{used:booking.reschedule_count ?? 0,limit:booking.reschedule_limit??rescheduleLimit})}</span>
-      <span className={'notice'+(booking.status==='cancelled'?' booking-status-cancelled':'')}><CustomerIcon name={booking.status==='cancelled'?'close':'info'}/> {t(status)}</span>
-    </div></div>
-    <dl className="booking-summary-fields">
-      <div className="booking-summary-code"><dt>{t('รหัสการจอง')}</dt><dd><code>{booking.reference||booking.id}</code></dd></div>
-      <div><dt>{t('ชื่อผู้จอง')}</dt><dd>{booking.guest}</dd></div>
-      <div><dt>{t('เบอร์โทรผู้จอง')}</dt><dd>{booking.phone}</dd></div>
-      <div><dt>{t('วันเวลาที่ทำรายการ')}</dt><dd>{formatDateTime(booking.created_at) || '—'}</dd></div>
-      <div><dt>{t('วันที่จองไว้')}</dt><dd>{dateRange(booking)} · {t('{n} คืน',{n:stayNights(booking.arrival,booking.departure)})}</dd></div>
-      <div className="booking-summary-guests"><dt>{t('จำนวนผู้เข้าพัก')}</dt><dd>{t('{n} คน',{n:booking.adults + booking.children + booking.seniors})}<br/><small>{guests}</small></dd></div>
-    </dl>
-    <div>
-      <h3>{t('ล็อก ห้องพัก และอุปกรณ์')}</h3>
-      <ul className="booking-summary-lines" role="list">
-        {lines.map(line => <li key={line.code}>
-          <div><strong>{t(line.name)} × {line.quantity}</strong></div>
-          <span>{money(line.amount)}</span>
-        </li>)}
-      </ul>
+  // Additions on the total (lib/addon-store.js applyAddon); cancelled ones were taken back off it.
+  const added = { confirmed:0, waiting:0 }
+  for (const row of booking.addons ?? []) if (row.status !== 'cancelled') added[row.status === 'confirmed' ? 'confirmed' : 'waiting'] += row.amount
+  const tone = booking.status === 'cancelled' ? 'cancelled' : booking.status === 'confirmed' ? 'confirmed' : 'waiting'
+  // Plots are shown by their code (B04 × 1), like the booking's own summary.
+  const lineName = line => line.kind === 'plot' ? line.code : t(line.name)
+  // Who booked and when on one side, what was booked and the total on the other (one column on a phone).
+  return <section className="panel booking-summary" aria-labelledby="booking-summary-title">
+    <div className="booking-summary-head"><h2 id="booking-summary-title"><CustomerIcon name="receipt"/> {t('รายละเอียดการจอง')}</h2>
+      <span className={'booking-status-pill booking-status-' + tone}><CustomerIcon name={{ cancelled:'close', confirmed:'check', waiting:'clock' }[tone]}/> {t(status)}</span>
     </div>
-    {booking.tent_discount > 0 && <div className="review-cost"><span>{t('ส่วนลดค่าเช่าเต็นท์')}</span><strong>−{money(booking.tent_discount)}</strong></div>}
-    <div className="review-cost review-total"><strong>{t('ยอดจอง')}</strong><strong>{money(booking.total)}</strong></div>
+    <div className="booking-summary-body">
+      <dl className="booking-summary-fields">
+        <div><dt>{t('รหัสการจอง')}</dt><dd><code>{booking.reference||booking.id}</code></dd></div>
+        <div><dt>{t('ชื่อผู้จอง')}</dt><dd>{booking.guest}</dd></div>
+        <div><dt>{t('เบอร์โทรผู้จอง')}</dt><dd>{booking.phone}</dd></div>
+        <div><dt>{t('วันเวลาที่ทำรายการ')}</dt><dd>{formatDateTime(booking.created_at) || '—'}</dd></div>
+        <div className="booking-summary-stay"><dt>{t('วันที่จองไว้')}</dt><dd><span>{dateRange(booking)}</span>
+          <span className="booking-summary-nights">{t('{n} คืน',{n:stayNights(booking.arrival,booking.departure)})}</span></dd></div>
+        <div><dt>{t('จำนวนผู้เข้าพัก')}</dt><dd>{t('{n} คน',{n:booking.adults + booking.children + booking.seniors})}<small>{guests}</small></dd></div>
+      </dl>
+      <div className="booking-summary-items">
+        <h3>{t(lines.some(line => line.kind === 'room') ? 'ล็อก ห้องพัก และอุปกรณ์' : 'ล็อกและอุปกรณ์')}</h3>
+        <ul className="booking-summary-lines" role="list">
+          {lines.map(line => <li key={line.code}><span>{lineName(line)} × {line.quantity}</span><strong>{money(line.amount)}</strong></li>)}
+          {booking.tent_discount > 0 && <li><span>{t('ส่วนลดค่าเช่าเต็นท์')}</span><strong>−{money(booking.tent_discount)}</strong></li>}
+        </ul>
+        <div className="booking-summary-total"><span>{t('ยอดจอง')}</span><strong>{money(booking.total)}</strong></div>
+        {/* With equipment added later, where the total came from: the first booking, then what was added (approved or
+            still being checked), so a total that already counts an unchecked slip is not mistaken for a settled one. */}
+        {(added.confirmed > 0 || added.waiting > 0) && <dl className="booking-total-parts">
+          <div><dt>{t('ยอดจองครั้งแรก')}</dt><dd>{money(booking.total - added.confirmed - added.waiting)}</dd></div>
+          {added.confirmed > 0 && <div><dt>{t('เพิ่มอุปกรณ์ · ยืนยันแล้ว')}</dt><dd>+{money(added.confirmed)}</dd></div>}
+          {added.waiting > 0 && <div className="booking-total-waiting"><dt>{t('เพิ่มอุปกรณ์ · รอแคมป์ตรวจสลิป')}</dt><dd>+{money(added.waiting)}</dd></div>}
+        </dl>}
+      </div>
+    </div>
   </section>
 }
 
@@ -73,10 +86,17 @@ export function BookingManagement() {
     event.preventDefault()
     const data=new FormData(event.currentTarget),number=String(data.get('phone'))
     setBusy(true);setError('');setMessage('')
-    try {setBooking(await readCamp('/api/camp',{action:'lookup',id:String(data.get('id')).trim(),phone:number}));setPhone(number)}
+    try {
+      const found=await readCamp('/api/camp',{action:'lookup',id:String(data.get('id')).trim(),phone:number})
+      setBooking(found);setPhone(number)
+      // The payment of added equipment was left before its slip (booking-addon.jsx): cancelled, picks kept for next time.
+      if(leftAddon(found.id)&&!waitingAddon(found))setMessage('ออกจากหน้าชำระเงินก่อนส่งสลิป ระบบยกเลิกการเพิ่มอุปกรณ์และคืนอุปกรณ์แล้ว กด “เพิ่มอุปกรณ์” เพื่อเลือกต่อจากรายการเดิม')
+    }
     catch(error){setError(error.message)}finally{setBusy(false)}
   }
-  const remaining=booking?Math.max(0,(booking.reschedule_limit??rescheduleLimit)-booking.reschedule_count):0
+  const used=booking?(booking.changes_used??booking.reschedule_count):0
+  const limit=booking?.reschedule_limit??rescheduleLimit
+  const remaining=booking?Math.max(0,limit-used):0
   // Admin's own description (settings → reschedule terms) or the built-in one; {days} and {n} are filled in either way.
   const noteParams={days:booking?.reschedule_notice_days,n:booking?.reschedule_limit??rescheduleLimit}
   const customNote=lang==='en'?rescheduleNote?.en?.trim():rescheduleNote?.th?.trim()
@@ -85,7 +105,11 @@ export function BookingManagement() {
   if(editing&&booking)return <BookingEditor booking={booking} phone={phone} onClose={()=>setEditing(false)} onSaved={saved}/>
   // Equipment added after booking: back on this page, the addition waits for its slip in the list below the summary.
   if(adding&&booking)return <AddonEditor booking={booking} phone={phone} onClose={()=>setAdding(false)}
-    onSaved={value=>{setBooking(value);setAdding(false);setMessage(value.addons?.some(row=>row.status==='pending'&&!row.submitted_at)?'กันอุปกรณ์ไว้แล้ว กรุณาโอนและแนบสลิปด้านล่างภายในเวลาที่กำหนด':'เพิ่มอุปกรณ์แล้ว')}}/>
+    onSaved={value=>{setBooking(value);setAdding(false);setMessage(waitingAddon(value)?'':'เพิ่มอุปกรณ์แล้ว')}}/>
+  const addonChanged=value=>{setBooking(value);setMessage('');setAddonNotice(value.addon_notice?{blocked:!!value.phone_blocked}:null)}
+  // Added equipment waiting for its slip runs against the clock: it takes the whole page, like the booking's payment.
+  const waiting=waitingAddon(booking)
+  if(waiting)return <AddonPayment key={waiting.id} booking={booking} phone={phone} addon={waiting} onChanged={addonChanged}/>
   return <div className="camp-home customer-compact booking-management">
     {busy&&<PendingScreen label="กำลังค้นหาการจอง…"/>}
     <CampHeader onCampInfo={menuActions.onCampInfo} onZoneDetails={menuActions.onZoneDetails} lookup/>
@@ -104,14 +128,13 @@ export function BookingManagement() {
       {booking&&<>
 
         {message&&<p className="notice" role="status">{t(message)}</p>}
-        {/* Added equipment waiting for its slip comes first: it runs against the clock. */}
         {addonNotice&&<section className="notice error stack" role="alert">
           <strong>{t('ปฏิเสธรายการเพิ่มอุปกรณ์: พบไฟล์สลิปซ้ำ')}</strong>
           <p>{t('ระบบคืนอุปกรณ์ที่กันไว้แล้ว หากโอนเงินแล้ว กรุณาติดต่อแคมป์พร้อมสลิปที่ถูกต้อง')}</p>
           {addonNotice.blocked&&<p>{t('เบอร์โทรนี้ส่งสลิปซ้ำเกิน 3 ครั้ง จึงถูกบล็อกการจอง กรุณาติดต่อแคมป์เพื่อขอปลดล็อก')}</p>}
           <button className="button secondary" type="button" onClick={menuActions.onCampInfo}>{t('ติดต่อแคมป์')}</button>
         </section>}
-        <AddonPaymentPanel booking={booking} phone={phone} onChanged={value=>{setBooking(value);setMessage('');setAddonNotice(value.addon_notice?{blocked:!!value.phone_blocked}:null)}}/>
+        <AddonSentPanel booking={booking}/>
         <BookingSummary booking={booking}/>
         <BookingAddons booking={booking}/>
         <RescheduleHistory history={booking.history}/>
@@ -121,23 +144,31 @@ export function BookingManagement() {
           <div className="actions">{campPhone&&<a className="button" href={contactHref('tel',campPhone)}>{t('โทรหาแอดมิน {phone}',{phone:campPhone})}</a>}
             <button className="button secondary" type="button" aria-haspopup="dialog" onClick={menuActions.onCampInfo}>{t('ดูข้อมูลติดต่อแคมป์')}</button></div>
         </section>}
-        {editing?<BookingEditor booking={booking} phone={phone} onClose={()=>setEditing(false)} onSaved={saved}/>:
-          <div className="actions">
-            {booking.status!=='cancelled'&&!booking.checked_out&&<button type="button" className="button secondary" disabled={!!booking.addon_block} aria-describedby={booking.addon_block?'booking-addon-block':undefined} onClick={()=>{setAdding(true);setMessage('')}}><CustomerIcon name="gear"/> {t('เพิ่มอุปกรณ์')}</button>}
-            {booking.status!=='cancelled'&&<button type="button" className="button" disabled={!!booking.reschedule_block} aria-describedby={booking.reschedule_block?'booking-edit-block':undefined} onClick={()=>{setEditing(true);setMessage('')}}>{t('เลื่อน / แก้ไขการจอง')}</button>}
-            <button type="button" className="button secondary" onClick={()=>{setBooking(null);setPhone('');setMessage('');setError('');setAddonNotice(null)}}>{t('ค้นหาอีกครั้ง')}</button>
+        {/* What can be done with the booking, each button with the reason right under it when it cannot be used now. */}
+        <section className="panel stack booking-manage" aria-labelledby="booking-manage-title">
+          <h2 id="booking-manage-title"><CustomerIcon name="edit"/> {t('จัดการการจอง')}</h2>
+          {/* The shared quota first, then the two ways to use it, then the fine print. */}
+          {booking.status!=='cancelled'&&<div className="booking-manage-quota">
+            <p className="booking-manage-quota-title"><span>{t('สามารถเลื่อนวัน / แก้ไขล็อก')}</span> <span>{t('หรือเพิ่มอุปกรณ์ได้')} <strong>{t('{n} ครั้ง',{n:limit})}</strong></span></p>
+            <p className="small">{t('ใช้สิทธิ์แล้ว {used} จาก {limit} ครั้ง · เหลือ {left} ครั้ง',{used,limit,left:remaining})}</p>
           </div>}
-        {!editing&&booking.status!=='cancelled'&&!booking.checked_out&&booking.addon_block&&<p className="notice" id="booking-addon-block">{t('เพิ่มอุปกรณ์ไม่ได้:')} {msg(booking.addon_block)}</p>}
-        {!editing&&booking.status!=='cancelled'&&booking.reschedule_block&&<div className="notice" id="booking-edit-block">
-          <strong>{t('ยังไม่สามารถเลื่อนหรือแก้ไขรายการนี้ได้')}</strong>
-          <p>{msg(booking.reschedule_block)}</p>
-          {campPhone&&<a className="button secondary" href={contactHref('tel',campPhone)}>{t('ติดต่อแอดมิน {phone}',{phone:campPhone})}</a>}
-        </div>}
-        {booking.status!=='cancelled'&&<section className="notice" aria-label={t('เงื่อนไขการแก้ไขการจอง')}>
-          <strong>{t('สามารถเลื่อนหรือแก้ไขการจองได้รวม {n} ครั้ง และไม่สามารถยกเลิกการจองได้',{n:booking.reschedule_limit??rescheduleLimit})}</strong>
-          <p>{t('ใช้สิทธิ์แล้ว {used} ครั้ง · เหลือ {left} ครั้ง',{used:booking.reschedule_count,left:remaining})}</p>
-          {noteLines.map((line,index)=><p key={index}>{line}</p>)}
-        </section>}
+          {booking.status!=='cancelled'&&<div className="booking-manage-actions">
+            <div className="booking-manage-action">
+              <button type="button" className="button" disabled={!!booking.reschedule_block} aria-describedby={booking.reschedule_block?'booking-edit-block':undefined} onClick={()=>{setEditing(true);setMessage('')}}><CustomerIcon name="calendar"/> {t('เลื่อนวัน / แก้ไขล็อก')}</button>
+              {booking.reschedule_block&&<p className="small booking-manage-reason" id="booking-edit-block"><CustomerIcon name="info"/>{msg(booking.reschedule_block)}</p>}
+            </div>
+            {!booking.checked_out&&<div className="booking-manage-action">
+              <button type="button" className="button secondary" disabled={!!booking.addon_block} aria-describedby={booking.addon_block?'booking-addon-block':undefined} onClick={()=>{setAdding(true);setMessage('')}}><CustomerIcon name="gear"/> {t('เพิ่มอุปกรณ์')}</button>
+              {booking.addon_block&&<p className="small booking-manage-reason" id="booking-addon-block"><CustomerIcon name="info"/>{msg(booking.addon_block)}</p>}
+            </div>}
+          </div>}
+          {booking.status!=='cancelled'&&booking.reschedule_block&&campPhone&&<a className="button secondary booking-manage-contact" href={contactHref('tel',campPhone)}><CustomerIcon name="phone"/> {t('ติดต่อแอดมิน {phone}',{phone:campPhone})}</a>}
+          {booking.status!=='cancelled'&&<div className="booking-manage-rules" aria-labelledby="booking-manage-rules-title">
+            <h3 id="booking-manage-rules-title">{t('เงื่อนไขเพิ่มเติม')}</h3>
+            <ul>{noteLines.map((line,index)=><li key={index}>{line}</li>)}<li>{t('ไม่สามารถยกเลิกการจองได้')}</li></ul>
+          </div>}
+          <button type="button" className="text-button booking-manage-search" onClick={()=>{setBooking(null);setPhone('');setMessage('');setError('');setAddonNotice(null)}}><CustomerIcon name="search"/> {t('ค้นหาการจองอื่น')}</button>
+        </section>
       </>}
     </main>
     <MobileCampMenu page="lookup" {...menuActions}/>{dialogs}

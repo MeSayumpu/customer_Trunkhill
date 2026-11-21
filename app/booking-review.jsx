@@ -251,7 +251,7 @@ export function BookingReview({
           </div>
           <div className="review-cost review-total"><strong>{amendment ? t('ยอดประมาณตามราคาปัจจุบัน') : t('รวมค่าเข้าพักทั้งหมด')}</strong><strong>{money(receipt?.total ?? total)}</strong></div>
           {/* Nights in a no-reschedule period (set in admin) cannot be moved later, so the usual reschedule promise is left out. */}
-          <p className="small" hidden={!amendment && !!settings?.reschedule_blackout}>{t('เลื่อนหรือแก้ไขได้รวม {n} ครั้ง โดยต้องเลื่อนล่วงหน้าอย่างน้อย {days} วันก่อนวันเข้าพักเดิม',{n:limit,days:amendment?.noticeDays??settings?.reschedule_notice_days??3})}</p>
+          <p className="small" hidden={!amendment && !!settings?.reschedule_blackout}>{t('เลื่อนวันที่ เปลี่ยนล็อก หรือเช่าอุปกรณ์เพิ่มได้รวม {n} ครั้ง โดยการเลื่อนต้องทำล่วงหน้าอย่างน้อย {days} วันก่อนวันเข้าพักเดิม',{n:limit,days:amendment?.noticeDays??settings?.reschedule_notice_days??3})}</p>
           <button type="button" className="button secondary" onClick={()=>{setView('items');window.scrollTo({top:0,behavior:'smooth'})}}>{t('← กลับไปดูรายการที่จอง')}</button>
           {receipt ? <div className="notice" role="status"><strong>{t('บันทึกคำขอแล้ว')}</strong><br/>{t('รหัสจอง')} <code>{receipt.id}</code><br/>{t(statuses[receipt.status])}</div>
             : <button className="button" disabled={!ready || !selected.length || bookingBusy || !!wholeCampError}>

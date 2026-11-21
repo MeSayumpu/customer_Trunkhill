@@ -11,7 +11,7 @@ const customerFiles = [
   'lib/pricing.js',
 ]
 // Server modules whose messages reach customers through the API.
-const serverFiles = ['lib/camp.js','lib/payment.js','lib/reschedule.js','lib/booking-amendments.js','lib/storage.js','lib/booking-dates.js','lib/api.js','lib/request-language.js','app/api/uploads/route.js']
+const serverFiles = ['lib/camp.js','lib/payment.js','lib/booking-addons.js','lib/addon-store.js','lib/booking-amendments.js','lib/storage.js','lib/booking-dates.js','lib/api.js','lib/request-language.js','app/api/uploads/route.js']
 
 function literals(source) {
   const found = []

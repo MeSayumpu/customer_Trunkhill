@@ -9,6 +9,7 @@ import { maxExtraSatang, checkoutChargeField, checkoutChargeFields, checkoutChar
 import { promptpayId } from '../../lib/promptpay'
 import { adminUrl } from './navigation'
 import { addonCheckoutAmount } from '../../lib/addon-store'
+import { releaseNightsFrom } from '../../lib/checkin-items'
 import { checkoutFilters, checkoutLodgingCodes, checkoutOccupancy, checkoutPosition, checkoutSettings } from './checkout-data'
 
 export async function saveCheckoutSettings(_state, form) { return inPlace(async () => {
@@ -60,6 +61,9 @@ export async function saveCheckout(id, query, _state, form) { return inPlace(asy
       if (openAddon) return 'มีรายการเพิ่มอุปกรณ์ของลูกค้ารอตรวจสลิป กรุณาอนุมัติหรือปฏิเสธในหน้ารายการจองก่อน'
       if (checkoutDue({ ...checkout,checkin_amount:checkin.added_amount }) > 0 && form.get('received') !== 'on') return 'ยืนยันว่าได้รับยอดชำระเพิ่มเติมแล้ว'
       await connection.execute('UPDATE booking_checkouts SET completed_at=UTC_TIMESTAMP() WHERE booking=?',[id])
+      // Leaving before the departure day: tonight and the nights after it are free to book again (lots, rooms,
+      // tents and equipment). On the departure day itself there is nothing left to give back.
+      await releaseNightsFrom(connection,id,today())
       // Lets the list of open stays skip this one without reading its check-out.
       await connection.execute('UPDATE booking_checkins SET checked_out=TRUE WHERE booking=?',[id])
       return null

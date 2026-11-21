@@ -61,7 +61,7 @@ export function BookingEditor({booking,phone,onSaved,onClose}) {
   <CampHeader lookup onCampInfo={menuActions.onCampInfo} onZoneDetails={menuActions.onZoneDetails}/>
   <main className="camp-shell stack flow-shell">
    <section className="panel stack"><h1>{t('เลื่อนวันที่ / เปลี่ยนล็อก')}</h1>
-    <ul className="booking-edit-rules"><li>{t('รหัสเดิม')} <strong>{booking.reference||booking.id}</strong> · {t('เลื่อนแล้ว {used}/{limit} ครั้ง',{used:booking.reschedule_count,limit})}</li>
+    <ul className="booking-edit-rules"><li>{t('รหัสเดิม')} <strong>{booking.reference||booking.id}</strong> · {t('เปลี่ยนแปลงแล้ว {used}/{limit} ครั้ง',{used:booking.changes_used??booking.reschedule_count,limit})}</li>
     <li>{t('คงข้อมูลผู้จอง จำนวนคน จำนวนคืน ห้องพัก และอุปกรณ์เดิม ยอดจอง {amount}',{amount:money(booking.total)})}</li>
     <li>{t('เลื่อนล่วงหน้าอย่างน้อย {days} วัน ก่อนวันที่เข้าพัก',{days:notice})}</li></ul>
     <button type="button" className="button secondary danger-text" disabled={busy} onClick={discard}><CustomerIcon name="back"/>{t('กลับโดยไม่บันทึก')}</button>
@@ -99,7 +99,7 @@ export function BookingEditor({booking,phone,onSaved,onClose}) {
      <div className="reschedule-date new"><span><CustomerIcon name="calendar"/> {t('วันเข้าพักใหม่')}</span><strong>{displayDate(arrival)} – {displayDate(departure)}</strong></div>
      <p>{t('วัน ล็อก และสต๊อกเพียงพอ · ยอดเดิม {amount}',{amount:money(quote.total)})}</p>
      <p>{t('สถานะตรวจสลิปคงเดิม แอดมินจะตรวจและยืนยันการชำระเงินเอง')}</p>
-     <button type="button" className="button" disabled={busy} onClick={save}>{t('ยืนยันการเลื่อน (ใช้สิทธิ์ {used}/{limit} ครั้ง)',{used:booking.reschedule_count+1,limit})}</button>
+     <button type="button" className="button" disabled={busy} onClick={save}>{t('ยืนยันการเลื่อน (ใช้สิทธิ์ {used}/{limit} ครั้ง)',{used:(booking.changes_used??booking.reschedule_count)+1,limit})}</button>
     </section>}
    </section>
   </main>
