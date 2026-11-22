@@ -11,4 +11,7 @@
 .rich-text mark { padding:0 .2em; border-radius:4px; background:#fff0b3; color:inherit; }
 .rich-text a { color:#1f4a37; font-weight:600; text-decoration:underline; text-underline-offset:.2em; }
 .rich-text figure { display:grid; gap:6px; margin:0; }
-.rich-text figure img { display:block; width:100%; max-height:420px; border-radius:12px; background:#eef1e8; object-fit:cover; }
+/* The whole picture in its own shape, never cropped: no wider than the text or its own size, and no taller than most
+   of the screen, so a tall photo still fits on a computer. */
+.rich-text figure { justify-items:center; }
+.rich-text figure img { display:block; width:auto; max-width:100%; height:auto; max-height:80vh; border-radius:12px; background:#eef1e8; }

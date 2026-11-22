@@ -2,8 +2,10 @@
 import { formatDate } from '../lib/date-format'
 
 import { CustomerIcon } from './customer-icon'
+import { DogIcon, CatIcon } from './pet-icon'
+import { petKinds, petKindLabels } from '../lib/pet-kinds'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {useCampOptions} from './use-camp-options'
 import {bookingWindowEnd} from '../lib/booking-window'
 import { shiftDate } from '../lib/booking-dates'
@@ -24,7 +26,21 @@ export function displayDate(value) {
   return formatDate(value)
 }
 
-export function DatePicker({ dialog, arrival, departure, today, onConfirm, fixedNights, bookingWindow }) {
+// Red days: nights the camp is closed or booked as a whole camp ({closed:[{start,end}],wholeCamp:[night]}, from
+// GET /api/camp?blocked=1). Returns night → 'closed' | 'whole'.
+export function blockedDays(blocked) {
+  const days = new Map()
+  for (const night of blocked?.wholeCamp ?? []) days.set(night,'whole')
+  for (const {start,end} of blocked?.closed ?? []) for (let night = start; night <= end; night = shiftDate(night,1)) days.set(night,'closed')
+  return days
+}
+// A stay [arrival, departure) that has a red night in it.
+export const stayBlocked = (days, arrival, departure) => {
+  for (let night = arrival; night && night < departure; night = shiftDate(night,1)) if (days.has(night)) return days.get(night)
+  return null
+}
+
+export function DatePicker({ dialog, arrival, departure, today, onConfirm, fixedNights, bookingWindow, blocked }) {
   const {t,lang} = useI18n()
   const monthLabel = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'th-TH-u-ca-gregory', { month: 'long', year: 'numeric', timeZone: 'UTC' })
   const options=useCampOptions()
@@ -39,6 +55,17 @@ export function DatePicker({ dialog, arrival, departure, today, onConfirm, fixed
   const adjacent = delta => new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + delta, 1)).toISOString().slice(0, 7)
   const length = (Date.parse(adjacent(1) + '-01') - first.getTime()) / day
   const nights = (Date.parse(end) - Date.parse(start)) / day
+  const red = useMemo(() => blockedDays(blocked),[blocked])
+  // While choosing the check-out day: the first red night after check-in can still be the day of leaving (that night is
+  // not stayed), but nothing after it.
+  const firstRed = useMemo(() => {
+    if (!choosingEnd || !start) return null
+    for (let night = start, count = 0; count <= 31; night = shiftDate(night,1), count++) if (red.has(night)) return night
+    return null
+  },[choosingEnd,start,red])
+  const redLabel = reason => t(reason === 'whole' ? 'มีผู้เหมาลาน' : 'แคมป์ปิด')
+  const monthHasRed = Array.from(red.keys()).some(night => night.startsWith(month))
+  const rangeBlocked = start && end && stayBlocked(red,start,end)
 
   function select(date) {
     if (fixedNights) {
@@ -71,21 +98,67 @@ export function DatePicker({ dialog, arrival, departure, today, onConfirm, fixed
         const date = month + '-' + String(index + 1).padStart(2, '0')
         const endpoint = date === start || date === end
         const inRange = date > start && date < end
-        return <button key={date} aria-label={displayDate(date)} aria-pressed={endpoint}
+        const reason = red.get(date)
+        // A red day cannot start a stay; while picking check-out, days past the first red night are out of reach.
+        const asDeparture = choosingEnd && date > start
+        const redBlocks = asDeparture ? firstRed !== null && date > firstRed
+          : fixedNights ? Boolean(stayBlocked(red,date,shiftDate(date,fixedNights))) : Boolean(reason)
+        return <button key={date} aria-label={displayDate(date) + (reason ? ' · ' + redLabel(reason) : '')} aria-pressed={endpoint}
+          title={reason ? redLabel(reason) : undefined} data-blocked={reason || undefined}
           className={endpoint ? 'endpoint' : inRange ? 'in-range' : ''}
-          disabled={!windowReady || date < today || date>(choosingEnd?lastDeparture:last) || (fixedNights && shiftDate(date,fixedNights)>lastDeparture) || (choosingEnd && (Date.parse(date) - Date.parse(start)) / day > 30)}
+          disabled={!windowReady || date < today || date>(choosingEnd?lastDeparture:last) || (fixedNights && shiftDate(date,fixedNights)>lastDeparture) || (choosingEnd && (Date.parse(date) - Date.parse(start)) / day > 30) || redBlocks}
           onClick={() => select(date)}>{index + 1}{endpoint && <small>{date === start ? t('เข้าพัก') : t('ออก')}</small>}</button>
       })}
     </div>
+    {monthHasRed && <p className="calendar-legend small"><span className="calendar-legend-red" aria-hidden="true"/>{t('วันที่แคมป์ปิดหรือมีผู้เหมาลาน เลือกเป็นวันเข้าพักไม่ได้')}</p>}
     {!windowReady&&<p role="status">{t(options.error||'กำลังตรวจสอบระยะเปิดรับจอง…')}</p>}
     <p className="small muted" aria-live="polite">{fixedNights ? t('เลือกวันเข้าพักใหม่ ระบบจะคงระยะเวลาเดิม {n} คืน',{n:fixedNights}) :
       choosingEnd ? t('เลือกวันออกภายใน 30 คืน') : t('แตะวันที่เพื่อเริ่มเลือกช่วงเข้าพัก')}</p>
     <div className="picker-actions"><button className="button secondary" onClick={() => dialog.current.close()}>{t('ยกเลิก')}</button>
-      <button className="button" disabled={!windowReady || !(nights >= 1 && nights <= 30) || start>last || end>lastDeparture} onClick={() => { onConfirm(start, end); dialog.current.close() }}>{t('ยืนยันวันที่')}</button></div>
+      <button className="button" disabled={!windowReady || !(nights >= 1 && nights <= 30) || start>last || end>lastDeparture || Boolean(rangeBlocked)} onClick={() => { onConfirm(start, end); dialog.current.close() }}>{t('ยืนยันวันที่')}</button></div>
   </div>
 }
 
 const guestMax = 100
+// Same limit as lib/camp.js petMax.
+export const petMax = 20
+// Pets missing a kind: the count is above 0 and neither dog nor cat is ticked (lib/pet-kinds.js checkPetKinds).
+export const petKindMissing = guests => (guests.pets || 0) > 0 && !(guests.petKinds || []).length
+
+// Pets row of the guest pickers: "dog" and "cat" ticks (both may be ticked) and one count for all the pets. Ticking a
+// kind with no pets counted makes it 1; a count of 0 clears the ticks. Free, and not part of the guest total.
+// value = { pets, petKinds }; onChange gets the same shape.
+export function PetRow({ value, onChange, note }) {
+  const {t} = useI18n()
+  const pets = value.pets || 0, kinds = value.petKinds || []
+  const setCount = number => {
+    const count = Math.max(0,Math.min(petMax,number))
+    onChange({ pets:count, petKinds:count ? kinds : [] })
+  }
+  const toggle = kind => {
+    const next = petKinds.filter(item => item === kind ? !kinds.includes(kind) : kinds.includes(item))
+    onChange({ pets:next.length && !pets ? 1 : pets, petKinds:next })
+  }
+  return <div className="guest-row guest-row-pets">
+    <div className="guest-description">
+      <div className="guest-type-label"><strong>{t('สัตว์เลี้ยง')}</strong><span className="free-guest-badge">{t('ฟรี')}</span></div>
+      <div className="pet-kind-picks" role="group" aria-label={t('ชนิดสัตว์เลี้ยง')}>
+        {petKinds.map(kind => <label key={kind} className="pet-kind-pick" title={t(petKindLabels[kind])}>
+          <input type="checkbox" checked={kinds.includes(kind)} onChange={() => toggle(kind)}/>
+          {kind === 'dog' ? <DogIcon/> : <CatIcon/>}<span className="sr-only">{t(petKindLabels[kind])}</span>
+        </label>)}
+      </div>
+      {note && <small>{t(note)}</small>}
+    </div>
+    <div className="guest-counter">
+      <button type="button" aria-label={t('ลดจำนวนสัตว์เลี้ยง')} disabled={!pets} onClick={() => setCount(pets - 1)}><CustomerIcon name="minus"/></button>
+      <GuestCountInput value={pets} label={t('สัตว์เลี้ยง')} max={petMax} onChange={setCount}/>
+      <button type="button" aria-label={t('เพิ่มจำนวนสัตว์เลี้ยง')} disabled={pets >= petMax} onClick={() => setCount(pets + 1)}><CustomerIcon name="plus"/></button>
+      <span>{t('ตัว')}</span>
+    </div>
+    {pets > 0 && !kinds.length && <p className="notice error pet-kind-warning" role="alert">{t('เลือกว่าสัตว์เลี้ยงเป็นสุนัขหรือแมว')}</p>}
+  </div>
+}
 
 // Typed guest count: digits only, no leading zero, 1–100. Clearing the field means none (0).
 function GuestCountInput({value,label,onChange,max = guestMax}) {
@@ -144,6 +217,8 @@ export function GuestPicker({ guests, setGuests, settings, rates = [], dialog, w
         <span>{t('คน')}</span>
       </div>
     </div>)}
+    {/* Booked plots with pets show a dog / cat on the map. */}
+    <PetRow value={guests} onChange={pet => setGuests(previous => ({ ...previous, ...pet }))}/>
     <div className="guest-rate"><strong>{t('อัตราค่าเข้าพัก')}</strong>
       {showAuto && (wholeCamp ? <b>{t('ราคาเหมาลานตามจำนวนผู้ใหญ่และคืนที่เข้าพัก เด็กและผู้สูงอายุไม่นับรวม')}</b> : settings?.mode === 'person' ? hasWeekdayRates
         ? <b>{t('ราคาขึ้นอยู่กับวันเข้าพักและจำนวนผู้ใหญ่ต่อล็อก ดูยอดรวมได้ที่หน้าตรวจสอบการจอง')}</b> : <b>
@@ -153,6 +228,6 @@ export function GuestPicker({ guests, setGuests, settings, rates = [], dialog, w
       {maxTotal > 0 && <b>{t('เหมาลานรับผู้เข้าพักได้สูงสุด {n} คน รวมผู้ใหญ่ เด็ก และผู้สูงอายุ',{n:maxTotal})}</b>}
       {ownLines.map((line,index) => <b className="guest-rate-line" key={index}>{lang === 'en' && line.en ? line.en : t(line.th)}</b>)}</div>
     {childrenAlone && <p className="notice error" role="alert">{t('การจองล็อกต้องมีผู้ใหญ่หรือผู้สูงอายุอย่างน้อย 1 คน')}</p>}
-    <div className="picker-actions"><button className="button" onClick={() => dialog.current.close()}>{t('เสร็จสิ้น')}</button></div>
+    <div className="picker-actions"><button className="button" disabled={petKindMissing(guests)} onClick={() => dialog.current.close()}>{t('เสร็จสิ้น')}</button></div>
   </div>
 }

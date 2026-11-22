@@ -1,4 +1,5 @@
 import { database } from '../../lib/db'
+import { thaiPhone } from '../../lib/phone'
 import { today } from '../../lib/camp'
 import { shiftDate } from '../../lib/booking-dates'
 import { liveAllocation } from '../../lib/payment-rules'
@@ -35,8 +36,9 @@ export function checkinPosition(query) {
 
 export const checkinCursor = row => row.arrival + '|' + row.id
 const columns = `b.id,(SELECT reference FROM booking_references WHERE booking=b.id) AS reference,b.arrival,b.departure,b.guest,b.phone,
-  b.total,b.adults,b.children,b.seniors,ci.checked_in_at,ci.added_amount,ci.note AS checkin_note,
-  ci.booked_adults,ci.booked_children,ci.booked_seniors,
+  b.total,b.adults,b.children,b.seniors,b.pets,b.pet_kinds,ci.checked_in_at,ci.added_amount,ci.note AS checkin_note,
+  ci.booked_adults,ci.booked_children,ci.booked_seniors,ci.booked_pets,
+  (SELECT w.pay FROM booking_walkins w WHERE w.booking=b.id) AS walkin_pay,(SELECT w.who FROM booking_walkins w WHERE w.booking=b.id) AS walkin_who,
   EXISTS (SELECT 1 FROM booking_checkouts c WHERE c.booking=b.id AND c.completed_at IS NOT NULL) AS checked_out`
 const joins = 'FROM bookings b LEFT JOIN booking_checkins ci ON ci.booking=b.id'
 
@@ -53,7 +55,7 @@ export async function checkinRows(filters, position = {}) {
   if (filters.to) { clauses.push('b.arrival <= ?'); params.push(filters.to) }
   if (filters.q) {
     const search = value => '%' + value.replace(/[!%_]/g,'!$&') + '%'
-    const phone = filters.q.replace(/[ ()-]/g,'')
+    const phone = thaiPhone(filters.q)
     clauses.push("(b.guest LIKE ? ESCAPE '!' OR b.phone LIKE ? ESCAPE '!' OR b.id = ? OR EXISTS(SELECT 1 FROM booking_references r WHERE r.booking=b.id AND r.reference=?))")
     params.push(search(filters.q),search(phone || filters.q),filters.q.toUpperCase(),filters.q.toUpperCase())
   }

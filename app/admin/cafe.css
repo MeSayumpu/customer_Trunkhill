@@ -1,0 +1,161 @@
+/* Cafe page: phone first, reusing the admin panels, metrics and status pills. */
+.admin-ui .cafe-page { gap:14px; }
+.admin-ui .cafe-round { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 16px; padding:14px 16px; border:1px solid #e0e4d7; border-radius:14px; background:#edf0e4; }
+.admin-ui .cafe-round > div { display:grid; gap:3px; min-width:0; }
+.admin-ui .cafe-round strong { color:#30472f; display:flex; align-items:center; gap:8px; }
+.admin-ui .cafe-round small { font-size:12px; line-height:1.5; }
+
+.admin-ui .cafe-tabs { position:sticky; top:0; z-index:5; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:6px; border-radius:14px; background:#e4eee7; box-shadow:0 2px 8px #12372712; }
+.admin-ui .cafe-tabs button { position:relative; display:flex; align-items:center; justify-content:center; gap:8px; min-height:46px; padding:8px 6px; border:0; border-radius:10px; background:white; color:#234b3a; font:inherit; font-weight:700; font-size:.95rem; cursor:pointer; }
+.admin-ui .cafe-tabs button[aria-selected=true] { background:#234b3a; color:white; }
+.admin-ui .cafe-badge { display:inline-grid; place-items:center; min-width:22px; height:22px; padding:0 6px; border-radius:99px; background:#d9534f; color:white; font-size:12px; }
+
+.admin-ui .cafe-metrics { grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); }
+.admin-ui .cafe-metric dd { display:grid; gap:4px; margin:0; }
+.admin-ui .cafe-metric dd strong { font-size:1.6rem; line-height:1.2; overflow-wrap:anywhere; }
+.admin-ui .cafe-dashboard-grid { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:14px; align-items:start; }
+.admin-ui .cafe-best { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+.admin-ui .cafe-best li { display:grid; grid-template-columns:32px minmax(0,1fr); gap:10px; align-items:center; }
+.admin-ui .cafe-best li > div { display:grid; gap:3px; }
+.admin-ui .cafe-best meter { width:100%; height:10px; accent-color:#6e9358; }
+.admin-ui .cafe-rank { display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:#edf2e6; color:#314b32; font-weight:700; }
+.admin-ui .cafe-best li:first-child .cafe-rank { background:#e2b93b; color:#3d2c00; }
+
+.admin-ui .cafe-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.admin-ui .cafe-chips button { display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:6px 12px; border:1px solid #dbe5dd; border-radius:99px; background:white; color:#234b3a; font:inherit; font-size:.85rem; font-weight:600; cursor:pointer; }
+.admin-ui .cafe-chips button b { min-width:20px; padding:0 5px; border-radius:99px; background:#edf2e6; font-size:12px; text-align:center; }
+.admin-ui .cafe-chips button[aria-pressed=true] { background:#234b3a; border-color:#234b3a; color:white; }
+.admin-ui .cafe-chips button[aria-pressed=true] b { background:#ffffff2e; }
+
+.admin-ui .cafe-orders { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); gap:12px; }
+.admin-ui .cafe-order { display:grid; gap:10px; padding:14px; border-inline-start:5px solid #dcaa63; }
+.admin-ui .cafe-order[data-status=making] { border-inline-start-color:#4f86c0; }
+.admin-ui .cafe-order[data-status=done] { border-inline-start-color:#6e9358; opacity:.8; }
+.admin-ui .cafe-order header { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; }
+.admin-ui .cafe-order-no { font-size:1.4rem; color:#234b3a; }
+.admin-ui .cafe-order-meta { flex:1; min-width:0; font-size:12px; color:#64756c; }
+.admin-ui .cafe-order-lines { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.admin-ui .cafe-order-lines li { font-size:1.05rem; }
+.admin-ui .cafe-order-lines label { display:flex; align-items:flex-start; gap:8px; padding:4px 0; cursor:pointer; }
+.admin-ui .cafe-order-lines input[type="checkbox"] { flex-shrink:0; width:24px; height:24px; min-height:0; margin:1px 0 0; padding:0; accent-color:#234b3a; cursor:pointer; }
+.admin-ui .cafe-order-lines li[data-done] span { color:#8a9690; text-decoration:line-through; }
+.admin-ui .cafe-order-lines li[data-done] b { color:#8a9690; }
+.admin-ui .cafe-order-lines li[data-done] small { opacity:.6; }
+.admin-ui .cafe-order-lines b { flex-shrink:0; color:#234b3a; }
+.admin-ui .cafe-order-lines small { display:block; margin-top:2px; padding:2px 8px; width:fit-content; border-radius:6px; background:#fff7d6; color:#6b4e00; font-size:13px; font-weight:600; }
+.admin-ui .cafe-order-pay { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0; color:#64756c; }
+.admin-ui .admin-status.cafe-status-waiting { background:#f5dfbf; color:#6a4819; }
+.admin-ui .admin-status.cafe-status-making { background:#d7e5f3; color:#294d6d; }
+.admin-ui .admin-status.cafe-status-done { background:#d6e4cb; color:#28412c; }
+.admin-ui .cafe-status-buttons { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.admin-ui .cafe-status-buttons button { min-height:46px; padding:6px 4px; border:1px solid #dbe5dd; border-radius:10px; background:#f7faf8; color:#3a5446; font:inherit; font-weight:700; font-size:.9rem; cursor:pointer; }
+.admin-ui .cafe-status-buttons button[aria-pressed=true][data-status=waiting] { background:#dcaa63; border-color:#dcaa63; color:#3d2c00; }
+.admin-ui .cafe-status-buttons button[aria-pressed=true][data-status=making] { background:#4f86c0; border-color:#4f86c0; color:white; }
+.admin-ui .cafe-status-buttons button[aria-pressed=true][data-status=done] { background:#477442; border-color:#477442; color:white; }
+.admin-ui .cafe-empty { display:grid; justify-items:center; gap:12px; text-align:center; padding:28px 16px; }
+
+.admin-ui .cafe-picks-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.admin-ui .cafe-picks-head h3 { margin:0; }
+.admin-ui .cafe-picks-head .button { min-height:36px; padding:6px 12px; font-size:13px; }
+.admin-ui .cafe-menu-picks { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr)); gap:8px; margin-top:8px; }
+.admin-ui .cafe-menu-picks button { display:grid; gap:2px; min-height:58px; padding:8px 10px; border:1px solid #cfe0d2; border-radius:12px; background:#f4f8f2; color:#234b3a; font:inherit; text-align:left; cursor:pointer; }
+.admin-ui .cafe-menu-picks button span { font-weight:700; font-size:.92rem; overflow-wrap:anywhere; }
+.admin-ui .cafe-menu-picks button small { color:#5d7366; font-size:12px; }
+.admin-ui .cafe-menu-picks button:active { background:#dcebd9; }
+.admin-ui .cafe-menu-picks .cafe-custom-pick { display:flex; align-items:center; justify-content:center; gap:6px; border-style:dashed; background:white; }
+
+.admin-ui .cafe-cart { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+.admin-ui .cafe-cart-box { gap:6px; }
+.admin-ui .cafe-cart > li { display:flex; gap:8px; align-items:stretch; }
+.admin-ui .cafe-cart-row { flex:1; min-width:0; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px; align-items:center; min-height:52px; padding:8px 12px; border:1px solid #e1e4d9; border-radius:12px; background:#fffefa; color:#1f2937; font:inherit; text-align:left; cursor:pointer; }
+.admin-ui .cafe-cart-row:active { background:#f4f8f2; }
+.admin-ui .cafe-cart-row b { color:#234b3a; }
+.admin-ui .cafe-cart-row span { display:grid; min-width:0; font-weight:600; overflow-wrap:anywhere; }
+.admin-ui .cafe-cart-row small { color:#5d7366; font-weight:400; font-size:12px; }
+.admin-ui .cafe-cart-row strong { color:#234b3a; white-space:nowrap; }
+.admin-ui .cafe-cart > li > .button { min-height:52px; }
+.admin-ui .cafe-qty { display:grid; gap:4px; min-width:0; }
+.admin-ui .cafe-item-dialog { width:min(440px,calc(100% - 16px)); max-height:calc(100dvh - 16px); padding:0; }
+.admin-ui .cafe-item-dialog .admin-dialog-header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.admin-ui .cafe-item-dialog .admin-dialog-header h2 { margin:0; font-size:1.15rem; }
+.admin-ui .cafe-item-form { padding:16px; gap:14px; }
+.admin-ui .cafe-item-form > p { margin:0; }
+.admin-ui .cafe-item-custom { display:grid; grid-template-columns:minmax(0,2fr) minmax(90px,1fr); gap:8px; }
+.admin-ui .cafe-item-custom label { display:grid; gap:4px; min-width:0; }
+.admin-ui .cafe-item-qty button { width:52px; min-height:48px; }
+.admin-ui .cafe-item-qty input { width:64px !important; font-size:1.1rem; font-weight:700; }
+.admin-ui .cafe-notes { border:0; margin:0; padding:0; min-width:0; display:grid; gap:8px; }
+.admin-ui .cafe-notes legend { padding:0; margin-bottom:4px; font-size:.875rem; font-weight:500; }
+.admin-ui .cafe-note-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.admin-ui .cafe-note-chips button { min-height:38px; padding:4px 12px; border:1px solid #dbe5dd; border-radius:999px; background:white; color:#234b3a; font:inherit; font-weight:600; cursor:pointer; }
+.admin-ui .cafe-note-chips button[aria-pressed="true"] { background:#234b3a; border-color:#234b3a; color:white; }
+.admin-ui .cafe-note-chips button:focus-visible { outline:2px solid #059669; outline-offset:2px; }
+.admin-ui .cafe-item-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:12px; border-top:1px solid #edf0e7; }
+.admin-ui .cafe-item-foot strong { font-size:1.2rem; color:#234b3a; }
+.admin-ui .cafe-item-foot .button { min-height:48px; }
+.admin-ui .cafe-sweet { border:0; margin:0; padding:0; min-width:0; display:grid; gap:4px; }
+.admin-ui .cafe-sweet legend { padding:0; margin-bottom:4px; font-size:.875rem; font-weight:500; }
+.admin-ui .cafe-sweet div { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
+.admin-ui .cafe-sweet button { min-height:40px; padding:4px; border:1px solid #dbe5dd; border-radius:10px; background:white; color:#234b3a; font:inherit; font-weight:600; cursor:pointer; }
+.admin-ui .cafe-sweet button[aria-pressed="true"] { background:#234b3a; border-color:#234b3a; color:white; }
+.admin-ui .cafe-sweet button:focus-visible { outline:2px solid #059669; outline-offset:2px; }
+.admin-ui .cafe-label { font-size:.875rem; font-weight:500; }
+.admin-ui .cafe-qty > div { display:flex; align-items:stretch; }
+.admin-ui .cafe-qty button { width:42px; min-height:42px; border:1px solid #cfd8d2; background:#f4f7f5; font-size:1.2rem; font-weight:700; cursor:pointer; color:#234b3a; }
+.admin-ui .cafe-qty button:first-child { border-radius:8px 0 0 8px; }
+.admin-ui .cafe-qty button:last-child { border-radius:0 8px 8px 0; }
+.admin-ui .cafe-qty input { width:52px !important; min-width:0; border-radius:0 !important; text-align:center; -moz-appearance:textfield; }
+.admin-ui .cafe-qty input::-webkit-inner-spin-button, .admin-ui .cafe-qty input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+
+.admin-ui .cafe-pay-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.admin-ui .cafe-pay-fields fieldset { min-width:0; margin:0; padding:0; border:0; }
+.admin-ui .cafe-pay-fields legend { margin-bottom:6px; font-size:.875rem; font-weight:500; }
+.admin-ui .cafe-segment { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.admin-ui .cafe-segment label { position:relative; display:block; }
+.admin-ui .cafe-segment input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; }
+.admin-ui .cafe-segment span { display:flex; align-items:center; justify-content:center; min-height:44px; padding:6px; border:1px solid #dbe5dd; border-radius:10px; background:white; font-weight:600; text-align:center; }
+.admin-ui .cafe-segment input:checked + span { background:#234b3a; border-color:#234b3a; color:white; }
+.admin-ui .cafe-segment input:focus-visible + span { outline:2px solid #059669; outline-offset:2px; }
+
+.admin-ui .cafe-submit { position:sticky; bottom:0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:12px; margin-inline:-4px; border:1px solid #cfe0d2; border-radius:12px; background:#f1f7f3; }
+.admin-ui .cafe-submit strong { font-size:1.35rem; color:#234b3a; }
+.admin-ui .cafe-submit .button { min-height:46px; padding-inline:18px; }
+
+.admin-ui .cafe-menu-editor { border-top:1px solid #edf0e7; padding-top:12px; }
+.admin-ui .cafe-menu-editor summary { cursor:pointer; font-weight:600; color:#234b3a; min-height:36px; display:flex; align-items:center; }
+.admin-ui .cafe-menu-editor[open] { display:grid; gap:10px; }
+.admin-ui .cafe-menu-rows { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.admin-ui .cafe-menu-rows li { display:grid; grid-template-columns:minmax(0,2fr) minmax(80px,1fr) auto; gap:8px; align-items:end; }
+.admin-ui .cafe-menu-rows label { display:grid; gap:4px; min-width:0; }
+.admin-ui .cafe-menu-rows .button { min-height:42px; }
+.admin-ui .cafe-menu-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.admin-ui .cafe-menu-actions .button:last-child { margin-left:auto; }
+
+.admin-ui .cafe-sales-list { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+.admin-ui .cafe-sales-list > li { display:grid; gap:8px; padding:12px; border:1px solid #e1e4d9; border-radius:12px; }
+.admin-ui .cafe-sale-head { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; }
+.admin-ui .cafe-sale-head .muted { flex:1; }
+.admin-ui .cafe-sale-lines { list-style:none; margin:0; padding:0; display:grid; gap:4px; font-size:.9rem; }
+.admin-ui .cafe-sale-lines li { display:flex; justify-content:space-between; flex-wrap:wrap; gap:2px 12px; }
+.admin-ui .cafe-sale-foot { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding-top:8px; border-top:1px dashed #e1e4d9; }
+.admin-ui .cafe-sale-foot > strong { flex:1; font-size:1.15rem; color:#234b3a; }
+.admin-ui .cafe-sale-foot select { width:auto; min-height:38px; }
+.admin-ui .cafe-sale-foot .button { min-height:38px; }
+
+@media (max-width:760px) {
+  .admin-ui .cafe-dashboard-grid { grid-template-columns:minmax(0,1fr); }
+  .admin-ui .cafe-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .admin-ui .cafe-metric dd strong { font-size:1.3rem; }
+  .admin-ui .cafe-round .button { width:100%; }
+  /* The admin header sticks to the top on phones; the tabs stick just below it. */
+  .admin-ui .cafe-tabs { top:65px; }
+}
+@media (max-width:520px) {
+  .admin-ui .cafe-tabs button { flex-direction:column; gap:2px; font-size:.8rem; min-height:52px; }
+  .admin-ui .cafe-pay-fields { grid-template-columns:minmax(0,1fr); }
+  .admin-ui .cafe-menu-rows li { grid-template-columns:minmax(0,1fr) 90px auto; }
+  /* Total and payment method on one row, received and delete on the next. */
+  .admin-ui .cafe-sale-foot { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .admin-ui .cafe-sale-foot select { min-width:118px; }
+  .admin-ui .cafe-sale-foot .button { white-space:nowrap; }
+}

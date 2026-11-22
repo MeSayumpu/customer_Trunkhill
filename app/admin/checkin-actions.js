@@ -2,8 +2,11 @@
 
 import { inPlace } from '../../lib/in-place'
 import { redirect } from 'next/navigation'
-import { isStaff } from '../../lib/auth'
-import { today } from '../../lib/camp'
+import { isStaff, sessionRole } from '../../lib/auth'
+import { revalidatePath } from 'next/cache'
+import { CampError, petMax, today } from '../../lib/camp'
+import { checkPetKinds } from '../../lib/pet-kinds'
+import { movePlot } from '../../lib/plot-move'
 import { transaction } from '../../lib/db'
 import { adminUrl } from './navigation'
 import { removeCheckinItem } from '../../lib/checkin-items'
@@ -23,6 +26,11 @@ export async function saveCheckin(id, query, _state, form) { return inPlace(asyn
   if (typeof id !== 'string' || !/^[A-F0-9]{20}$/.test(id)) return { error:'ไม่พบรายการจอง' }
   const guests = ['adults','children','seniors'].map(name => whole(form.get(name),checkinGuestMax))
   if (guests.includes(null) || guests[0] + guests[1] + guests[2] < 1) return { error:'ระบุจำนวนผู้เข้าพักจริงอย่างน้อย 1 คน' }
+  // Pets: free, counted for the paw on the plot map. A form drawn before pets existed sends none: keep the booking's.
+  const pets = form.has('pets') ? whole(form.get('pets'),petMax) : undefined
+  if (pets === null) return { error:`สัตว์เลี้ยงใส่ได้ 0–${petMax} ตัว` }
+  const petKinds = pets === undefined ? undefined : checkPetKinds(pets,form.getAll('petKind').map(String))
+  if (petKinds === null) return { error:'เลือกว่าสัตว์เลี้ยงเป็นสุนัขหรือแมว' }
   const note = String(form.get('note') || '').replace(/\r\n?/g,'\n').trim()
   if (note.length > checkinNoteMax) return { error:`หมายเหตุต้องไม่เกิน ${checkinNoteMax} ตัวอักษร` }
   const wanted = new Map()
@@ -35,7 +43,7 @@ export async function saveCheckin(id, query, _state, form) { return inPlace(asyn
 
   await releaseExpiredAddons()
   const error = await transaction(async connection => {
-    const [[booking]] = await connection.execute('SELECT id,status,arrival,departure,adults,children,seniors FROM bookings WHERE id=? FOR UPDATE',[id])
+    const [[booking]] = await connection.execute('SELECT id,status,arrival,departure,adults,children,seniors,pets,pet_kinds FROM bookings WHERE id=? FOR UPDATE',[id])
     if (!booking || booking.status !== 'confirmed') return 'รายการจองนี้ไม่สามารถ Check-in ได้'
     if (booking.arrival > today()) return 'Check-in ได้ตั้งแต่วันเช็กอิน'
     const [[checkout]] = await connection.execute('SELECT completed_at FROM booking_checkouts WHERE booking=?',[id])
@@ -67,12 +75,13 @@ export async function saveCheckin(id, query, _state, form) { return inPlace(asyn
           [id,item.code,item.name,quantity,item.price,nights.length,line])
       }
     }
-    await connection.execute('UPDATE bookings SET adults=?,children=?,seniors=?,total=total+? WHERE id=?',[...guests,amount,id])
+    await connection.execute('UPDATE bookings SET adults=?,children=?,seniors=?,pets=?,pet_kinds=?,total=total+? WHERE id=?',
+      [...guests,pets ?? booking.pets,petKinds ? petKinds.join(',') || null : booking.pet_kinds,amount,id])
     await connection.execute(
-      `INSERT INTO booking_checkins (booking,booked_adults,booked_children,booked_seniors,note,added_amount,checked_in_at)
-       VALUES (?,?,?,?,?,?,UTC_TIMESTAMP())
+      `INSERT INTO booking_checkins (booking,booked_adults,booked_children,booked_seniors,booked_pets,note,added_amount,checked_in_at)
+       VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP())
        ON DUPLICATE KEY UPDATE note=VALUES(note),added_amount=added_amount+VALUES(added_amount)`,
-      [id,booking.adults,booking.children,booking.seniors,note,amount])
+      [id,booking.adults,booking.children,booking.seniors,booking.pets,note,amount])
     return null
   })
   if (error) return { error }
@@ -88,4 +97,21 @@ export async function deleteCheckinItem(id, query, form) { return inPlace(async 
   if (typeof id !== 'string' || !/^[A-F0-9]{20}$/.test(id) || !Number.isInteger(item) || item < 1) redirect(back({ addonError:'ไม่พบรายการอุปกรณ์นี้' }))
   const error = await transaction(connection => removeCheckinItem(connection,id,item))
   redirect(back(error ? { addonError:error } : { saved:'checkin' }))
+})}
+
+// The booking moved to another plot from the check-in day on, at the same price (lib/plot-move.js).
+export async function moveBookingPlot(id, query, form) { return inPlace(async () => {
+  const role = await sessionRole()
+  if (!role) redirect('/admin')
+  const back = extra => adminUrl('checkin',{ ...checkinFilters(query),...checkinPosition(query),view:id,...extra })
+  if (typeof id !== 'string' || !/^[A-F0-9]{20}$/.test(id)) redirect(back({ moveError:'ไม่พบรายการจอง' }))
+  let error = ''
+  try {
+    await transaction(connection => movePlot(connection,id,String(form.get('from') || ''),String(form.get('to') || ''),role))
+  } catch (caught) {
+    if (!(caught instanceof CampError)) throw caught
+    error = caught.message
+  }
+  if (!error) for (const path of ['/','/booking']) revalidatePath(path)
+  redirect(back(error ? { moveError:error } : { saved:'plotMove' }))
 })}

@@ -20,7 +20,7 @@ await cp(path.join(root, 'public'), path.join(out, 'public'), { recursive:true }
 
 // 2. Database migration (Plesk's command console gets no app env vars: upload run-migration.flag and Restart App).
 for (const file of ['scripts/init-db.mjs', 'scripts/customer-experience-schema.mjs',
-  'lib/rentals.js', 'lib/whole-camp.js', 'lib/booking-reference.js']) await cp(path.join(root, file), path.join(out, file))
+  'lib/rentals.js', 'lib/whole-camp.js', 'lib/booking-reference.js', 'lib/phone.js']) await cp(path.join(root, file), path.join(out, file))
 await cp(path.join(root, 'db'), path.join(out, 'db'), { recursive:true })
 // Plesk startup file: runs init-db inside the app's environment when run-migration.flag exists.
 await cp(path.join(root, 'scripts/hostatom-boot.cjs'), path.join(out, 'boot.cjs'))
@@ -52,4 +52,16 @@ async function remove(dir, test) {
   }
 }
 await remove(out, name => /^\.env/.test(name) || /^sharp-(win32|darwin)/.test(name) || /^sharp-libvips-(win32|darwin)/.test(name))
+
+// 5. Plesk takes uploads up to 10 MB, so Next files the standalone trace copies but this server never loads are left out
+//    (checked against Next 16.4.5 on 2026-11-22; check again after upgrading Next):
+//    - app-page runtimes for Turbopack builds and experimental React: this build uses webpack and no experimental React,
+//      so dist/server/route-modules/app-page/module.compiled.js loads app-page.runtime.prod.js only;
+//    - the font metrics table and @next/font: used by next/font while building, and the app has no next/font;
+//    - the dev overlay and the MCP server: loaded only by `next dev`.
+const nextDist = path.join(out, 'node_modules', 'next', 'dist')
+for (const file of await readdir(path.join(nextDist, 'compiled', 'next-server')))
+  if (/(turbo|experimental).*\.runtime\.prod\.js$/.test(file)) await rm(path.join(nextDist, 'compiled', 'next-server', file))
+for (const unused of ['server/capsize-font-metrics.json', 'compiled/@next/font', 'compiled/next-devtools', 'compiled/@modelcontextprotocol'])
+  await rm(path.join(nextDist, unused), { recursive:true, force:true })
 console.log('Ready:', path.relative(root, out))

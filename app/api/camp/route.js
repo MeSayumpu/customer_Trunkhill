@@ -1,4 +1,4 @@
-import { CampError, catalog, lookup, phoneNumber, reserve } from '../../../lib/camp'
+import { CampError, blockedNights, catalog, lookup, phoneNumber, reserve } from '../../../lib/camp'
 import { amendBooking } from '../../../lib/booking-amendments'
 import { cancelCustomerAddon, createCustomerAddon, customerAddonOptions, submitAddonSlip } from '../../../lib/booking-addons'
 
@@ -8,6 +8,8 @@ import { api } from '../../../lib/api'
 
 export function GET(request) {
   const q = request.nextUrl.searchParams
+  // ?blocked=1: the red days of the date picker (closed, or booked as a whole camp).
+  if (q.get('blocked')) return api(() => blockedNights())
   return api(() => catalog(q.get('arrival'), q.get('departure')))
 }
 

@@ -9,6 +9,7 @@ import { maxExtraSatang, checkoutChargeField, checkoutChargeFields, checkoutChar
 import { promptpayId } from '../../lib/promptpay'
 import { adminUrl } from './navigation'
 import { addonCheckoutAmount } from '../../lib/addon-store'
+import { walkInDue } from '../../lib/walk-in'
 import { releaseNightsFrom } from '../../lib/checkin-items'
 import { checkoutFilters, checkoutLodgingCodes, checkoutOccupancy, checkoutPosition, checkoutSettings } from './checkout-data'
 
@@ -51,7 +52,7 @@ export async function saveCheckout(id, query, _state, form) { return inPlace(asy
     if (booking.arrival > today()) return 'สามารถ Check-out ได้ตั้งแต่วันเช็กอิน'
     const [[checkout]] = await connection.execute('SELECT * FROM booking_checkouts WHERE booking=?',[id])
     // Unpaid equipment: added at check-in, and added by the admin before it to be collected now.
-    const [[checkin]] = await connection.execute(`SELECT ci.added_amount + ${addonCheckoutAmount('ci.booking')} AS added_amount FROM booking_checkins ci WHERE ci.booking=?`,[id])
+    const [[checkin]] = await connection.execute(`SELECT ci.added_amount + ${addonCheckoutAmount('ci.booking')} + ${walkInDue('ci.booking')} AS added_amount FROM booking_checkins ci WHERE ci.booking=?`,[id])
     if (!checkin) return 'ต้อง Check-in ก่อนจึงจะ Check-out ได้'
     if (checkout?.completed_at) return 'รายการนี้ Check-out แล้ว'
     if (version !== String(checkout?.version ?? 0)) return 'รายการถูกแก้ไขแล้ว กรุณาเปิดใหม่เพื่อตรวจสอบยอดล่าสุด'

@@ -4,17 +4,22 @@ import { useState } from 'react'
 import Link, { ActionForm, useInPlaceActionState } from '../pending-ui'
 import { money } from '../../lib/pricing'
 import { AdminIcon } from './admin-icon'
+import { PetKindFields, PetCount } from './pet-kind-fields'
+import { parsePetKinds } from '../../lib/pet-kinds'
 
-const guestFields = [['adults','ผู้ใหญ่'],['children','เด็ก'],['seniors','ผู้สูงอายุ']]
+const guestFields = [['adults','ผู้ใหญ่'],['children','เด็ก'],['seniors','ผู้สูงอายุ'],['pets','สัตว์เลี้ยง']]
+// A count of 0 clears the ticks; ticking a kind with no pets counted makes it 1 (same as the booking page).
+const petChange = (guests, kinds) => kinds.length && !Number(guests.pets) ? { ...guests, pets:'1' } : guests
 // Same two groups as the customer's rental picker.
 const gearTabs = [['tent','เต็นท์/ทาร์ป'],['gear','อุปกรณ์']]
 
 // Check-in form: actual guests, extra rental equipment (paid with the check-out bill), a note.
 // The same form stays usable after check-in, until check-out is confirmed, for equipment the guests ask for later.
-export function CheckinForm({action, remove, booking, gear, nights, added, canCheckin, checkoutUrl, noteMax, guestMax, itemMax}) {
+export function CheckinForm({action, remove, booking, gear, nights, added, canCheckin, checkoutUrl, noteMax, guestMax, petMax, itemMax}) {
   const [state, save, saving] = useInPlaceActionState(action,null)
   const [guests, setGuests] = useState(() => Object.fromEntries(guestFields.map(([key]) => [key,String(booking[key])])))
   const [picked, setPicked] = useState({})
+  const [kinds, setKinds] = useState(() => parsePetKinds(booking.pet_kinds) ?? [])
   const [note, setNote] = useState(booking.checkin_note ?? '')
   const checkedIn = Boolean(booking.checked_in_at)
   const extra = gear.reduce((sum,item) => sum + item.price * nights * (picked[item.code] || 0),0)
@@ -24,7 +29,7 @@ export function CheckinForm({action, remove, booking, gear, nights, added, canCh
 
   if (booking.checked_out) return <section className="stack checkout-body">
     <p className="notice" role="status">Check-out แล้ว · รายการนี้ปิดแล้ว</p>
-    <p>ผู้เข้าพักจริง ผู้ใหญ่ {booking.adults} · เด็ก {booking.children} · ผู้สูงอายุ {booking.seniors}</p>
+    <p>ผู้เข้าพักจริง ผู้ใหญ่ {booking.adults} · เด็ก {booking.children} · ผู้สูงอายุ {booking.seniors}{booking.pets > 0 && <> · สัตว์เลี้ยง <PetCount pets={booking.pets} kinds={booking.pet_kinds} unit=" ตัว"/></>}</p>
     {booking.checkin_note && <p className="checkout-note">หมายเหตุ {booking.checkin_note}</p>}
   </section>
   if (!canCheckin) return <section className="checkout-body">
@@ -46,10 +51,15 @@ export function CheckinForm({action, remove, booking, gear, nights, added, canCh
         <legend>ผู้เข้าพักจริง</legend>
         <div className="checkout-inputs checkin-guests">
           {guestFields.map(([key,label]) => <label key={key}>{label}
-            <input name={key} type="number" min="0" max={guestMax} step="1" inputMode="numeric" required value={guests[key]}
-              onChange={event => setGuests(previous => ({ ...previous, [key]:event.target.value }))}/></label>)}
+            <input name={key} type="number" min="0" max={key === 'pets' ? petMax : guestMax} step="1" inputMode="numeric" required value={guests[key]}
+              onChange={event => {
+                const value = event.target.value
+                setGuests(previous => ({ ...previous, [key]:value }))
+                if (key === 'pets' && !Number(value)) setKinds([])
+              }}/></label>)}
         </div>
-        <p className="small muted">บันทึกจำนวนคนที่มาจริง · ไม่เปลี่ยนยอดค่าจองและหน่วยไฟฟรี (แก้จำนวนคนที่ได้หน่วยฟรีได้ตอน Check-out)</p>
+        <PetKindFields kinds={kinds} pets={guests.pets} onChange={next => { setKinds(next); setGuests(previous => petChange(previous,next)) }}/>
+        <p className="small muted">บันทึกจำนวนคนที่มาจริง · ไม่เปลี่ยนยอดค่าจองและหน่วยไฟฟรี (แก้จำนวนคนที่ได้หน่วยฟรีได้ตอน Check-out) · สัตว์เลี้ยงไม่มีค่าใช้จ่าย ใช้แสดงรูปสุนัข / แมวบนผังลาน</p>
       </fieldset>
       <fieldset className="checkout-item checkout-charge-group stack">
         <legend>เพิ่มอุปกรณ์ให้เช่า</legend>

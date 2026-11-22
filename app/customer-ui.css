@@ -365,6 +365,18 @@
   background:rgba(255,255,255,.6); -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
 }
 
+/* Closed or booked as a whole camp: the message lies faintly across the map (it shows nothing free), which stays visible
+   underneath; it lets taps through, so the map can still be moved and zoomed. */
+.customer-ui .map-blocked-note {
+  position:absolute; inset:0; z-index:5; display:grid; place-items:center; margin:0; padding:16px;
+  border-radius:var(--radius); background:rgba(246,242,233,.45); pointer-events:none; text-align:center;
+}
+.customer-ui .map-blocked-note span {
+  max-width:30ch; padding:10px 16px; border-radius:14px; background:rgba(255,255,255,.55);
+  color:rgba(120,32,25,.78); font-size:clamp(1rem,2.6vw,1.35rem); font-weight:700; line-height:1.45;
+  text-shadow:0 1px 0 rgba(255,255,255,.7);
+}
+
 /* Booking summary card (desktop aside) */
 .customer-ui .summary-card { display:grid; gap:16px; padding:22px; border:1px solid var(--c-line); border-radius:22px; background:#fff; box-shadow:var(--shadow-lg); }
 .customer-ui .summary-head { display:grid; gap:2px; }
@@ -510,6 +522,21 @@
   box-shadow:0 2px 6px rgba(0,0,0,.3); animation:tent-pop .35s cubic-bezier(.3,1.6,.5,1) both;
 }
 @keyframes tent-pop { from { transform:scale(.2); opacity:0; } }
+.customer-ui .pet-icons { display:inline-flex; align-items:center; gap:.15em; vertical-align:-.15em; }
+.customer-ui .pet-icon { width:1.15em; height:1.15em; flex-shrink:0; }
+.customer-ui .review-free-guests .pet-icons,.customer-ui .summary-facts dd .pet-icons,.customer-ui .search-field-pets .pet-icons { color:#8a5a2b; }
+/* Pets row of the guest pickers: dog and cat ticks under the label (both may be ticked), the count on the right. */
+.customer-ui .guest-row-pets { flex-wrap:wrap; }
+.customer-ui .pet-kind-picks { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.customer-ui .pet-kind-pick { position:relative; display:inline-flex; align-items:center; gap:4px; min-height:44px; padding:4px 8px 4px 6px;
+  border:1.5px solid var(--c-line,#ddd3c1); border-radius:12px; background:#fff; color:#3b2a1a; font-weight:600; cursor:pointer; }
+.customer-ui .pet-kind-pick input { width:20px; height:20px; margin:0; accent-color:#8a5a2b; cursor:pointer; }
+.customer-ui .pet-kind-pick .pet-icon { width:32px; height:32px; color:#1f1f1f; }
+.customer-ui .pet-kind-pick .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.customer-ui .pet-kind-pick:has(input:checked) { border-color:#8a5a2b; background:#fbf3ea; }
+.customer-ui .pet-kind-pick:has(input:focus-visible) { outline:2px solid #8a5a2b; outline-offset:2px; }
+.customer-ui .pet-kind-warning { flex-basis:100%; margin:8px 0 0; }
+.customer-ui .room-no-pets { margin:0; color:var(--c-muted,#6b6455); }
 .customer-ui .tent-map-hint { display:flex; align-items:center; gap:8px; color:var(--c-muted); font-size:.86rem; }
 .customer-ui .tent-map-hint .customer-icon { color:var(--c-moss); }
 .customer-ui .tent-map[data-large] .tent-viewport { max-height:calc(100dvh - 220px); }
@@ -681,6 +708,13 @@
 .customer-ui .calendar-grid .in-range { border-radius:0; background:var(--c-forest-50); }
 .customer-ui .calendar-grid .endpoint { background:var(--c-forest); color:#fff; font-weight:700; }
 .customer-ui .calendar-grid .endpoint:hover:not(:disabled) { background:var(--c-forest-700); }
+/* Red days: the camp is closed or booked as a whole camp. Still red when one is the reachable check-out day. */
+.customer-ui .calendar-grid button[data-blocked] { background:#f6d4cf; color:#9b2c22; text-decoration:line-through; text-decoration-color:rgba(155,44,34,.5); }
+.customer-ui .calendar-grid button[data-blocked]:disabled { background:#f6d4cf; color:#c0675d; }
+.customer-ui .calendar-grid button[data-blocked]:not(:disabled) { text-decoration:none; box-shadow:inset 0 0 0 1.5px #d98b82; }
+.customer-ui .calendar-grid button[data-blocked].endpoint { background:var(--c-forest); color:#fff; box-shadow:inset 0 0 0 2px #d98b82; }
+.customer-ui .calendar-legend { display:flex; align-items:center; gap:8px; margin:0; color:var(--c-muted); }
+.customer-ui .calendar-legend-red { flex:none; width:18px; height:14px; border-radius:4px; background:#f6d4cf; box-shadow:inset 0 0 0 1px #d98b82; }
 .customer-ui .calendar-grid small { display:block; color:inherit; font-size:.6rem; line-height:1; opacity:.9; }
 .customer-ui .picker-actions { display:flex; justify-content:flex-end; gap:10px; padding-top:14px; border-top:1px solid var(--c-line); }
 @media (max-width:520px) {
@@ -773,6 +807,8 @@
 .customer-ui .review-card { display:grid; gap:14px; }
 .customer-ui .review-line { display:grid; gap:10px; padding-top:14px; border-top:1px solid var(--c-line); }
 .customer-ui .rental-heading { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+/* Rented tents take no pets: its own line under the heading. */
+.customer-ui .rental-heading .rental-no-pets { flex-basis:100%; margin:-6px 0 0; color:#a3412c; font-weight:600; }
 .customer-ui .review-line-icon { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:12px; background:var(--c-forest-50); color:var(--c-forest); font-size:1.1rem; }
 .customer-ui .review-line-icon .tent-glyph { width:32px; }
 .customer-ui .review-line-title { flex:1; min-width:0; }
@@ -819,6 +855,7 @@
 .customer-ui .rental-unavailable { justify-self:start; margin-top:4px; padding:1px 9px; border-radius:999px; background:var(--c-danger-50); color:var(--c-danger); font-weight:600; font-size:.76rem; }
 .customer-ui .rental-product { display:flex; align-items:center; gap:12px; min-width:0; font-size:.9rem; }
 .customer-ui .rental-product > span:nth-child(2) { display:grid; flex:1; min-width:0; }
+.customer-ui .rental-product .rental-detail { color:var(--c-muted,#6b6455); font-size:.78rem; line-height:1.35; white-space:pre-line; overflow-wrap:anywhere; }
 .customer-ui .rental-product strong { color:var(--c-forest); font-size:.88rem; white-space:nowrap; }
 .customer-ui .rental-photo { display:grid; place-items:center; flex:0 0 66px; width:66px; height:30px; overflow:hidden; border-radius:6px; }
 .customer-ui .rental-photo-sprite { background-image:url('/rental-reference.png'); background-repeat:no-repeat; background-size:799.68px 454.24px; }

@@ -18,6 +18,8 @@ import { BlockedPhones } from './blocked-phones'
 import {StoragePanel} from './storage-panel'
 import {BookingBackup} from './booking-backup'
 import { AdminFeedback } from './admin-feedback'
+import { CafePage } from './cafe'
+import { cafeMenu } from '../../lib/cafe-menu'
 
 export const dynamic = 'force-dynamic'
 
@@ -77,6 +79,7 @@ export default async function Admin({ searchParams }) {
           : query.error === 'wholeCampRates' ? 'กรอกจำนวนคนสูงสุดให้เพิ่มขึ้นทุกกลุ่ม และระบุราคากับหน่วยไฟฟรีเป็นจำนวนเต็ม'
           : 'ตรวจสอบข้อมูลที่ระบุอีกครั้ง'}/>
         {section === 'storage' ? <><StoragePanel/><BookingBackup query={query}/></> : section === 'dashboard' ? <Dashboard query={query} manager={manager}/> :
+          section === 'cafe' ? <CafePage menu={await cafeMenu()}/> :
           section === 'bookings' ? <BookingList query={query}/> :
           section === 'blockedPhones' ? <BlockedPhones query={query}/> :
           section === 'settings' ? <CampSettings query={query}/> :

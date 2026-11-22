@@ -8,6 +8,8 @@ export async function readCamp(url, data, signal) {
     error.status = response.status
     // Items the server could not reserve (lib/camp.js assertStock), for the "choose again" dialog.
     if (Array.isArray(result.unavailable)) error.unavailable = result.unavailable
+    // 'closed': the dates fall in a period the camp is closed (lib/camp.js openCalendar).
+    if (result.reason) error.reason = result.reason
     throw error
   }
   return result

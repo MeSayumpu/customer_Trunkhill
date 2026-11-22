@@ -40,7 +40,18 @@ if (args.includes('--cleanup')) {
 const suffix = randomBytes(3).toString('hex').toUpperCase()
 const plot = 'TEST-AP-' + suffix, tent = 'TEST-AT-' + suffix, gear = 'TEST-AG-' + suffix
 const phone = '07' + String(Math.floor(Math.random() * 1e8)).padStart(8,'0')
-const day = n => new Date(Date.now() + 7 * 3600000 + n * 86400000).toISOString().slice(0,10)
+// Two nights about 12 days ahead, moved later past any night the camp is closed or booked as a whole camp (on those
+// nights the booking page shows nothing free, which this test is not about).
+const date = n => new Date(Date.now() + 7 * 3600000 + n * 86400000).toISOString().slice(0,10)
+let start = 12
+for (;; start++) {
+  const [[{ blocked }]] = await db.execute(
+    `SELECT EXISTS(SELECT 1 FROM allocations WHERE code='WHOLE-CAMP' AND night IN (?,?))
+       OR EXISTS(SELECT 1 FROM camp_calendar WHERE kind='closed' AND start_date <= ? AND end_date >= ?) AS blocked`,
+    [date(start),date(start + 1),date(start + 1),date(start)])
+  if (!Number(blocked)) break
+}
+const day = n => date(start - 12 + n)
 const arrival = day(12), departure = day(14)
 
 async function call(body) {

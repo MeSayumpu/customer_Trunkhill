@@ -29,7 +29,19 @@ const { database } = await import('../lib/db.js')
 
 const suffix = randomBytes(2).toString('hex').toUpperCase()
 const P = 'TEST-JP-' + suffix, Q = 'TEST-JQ-' + suffix, T = 'TEST-JT-' + suffix, G = 'TEST-JG-' + suffix
-const day = n => new Date(Date.now() + 7 * 3600000 + n * 86400000).toISOString().slice(0,10)
+const date = n => new Date(Date.now() + 7 * 3600000 + n * 86400000).toISOString().slice(0,10)
+// Stay and reschedule use the nights 15 to 20 days ahead, moved later past any night the camp is closed or booked as a
+// whole camp (on those nights the booking page offers nothing, which this test is not about).
+let offset = 0
+for (;; offset++) {
+  const nights = Array.from({ length:6 }, (_, n) => date(offset + 15 + n))
+  const [[{ blocked }]] = await db.query(
+    `SELECT EXISTS(SELECT 1 FROM allocations WHERE code='WHOLE-CAMP' AND night IN (?))
+       OR EXISTS(SELECT 1 FROM camp_calendar WHERE kind='closed' AND start_date <= ? AND end_date >= ?) AS blocked`,
+    [nights,nights.at(-1),nights[0]])
+  if (!Number(blocked)) break
+}
+const day = n => date(n + (n >= 15 ? offset : 0))
 const stay = [day(15), day(17)], moved = [day(18), day(20)]
 const guestName = 'LOADTEST journey ' + suffix
 let passed = 0, failed = 0

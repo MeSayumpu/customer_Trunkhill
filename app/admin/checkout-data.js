@@ -1,9 +1,11 @@
 import { database } from '../../lib/db'
+import { thaiPhone } from '../../lib/phone'
 import { defaultElectricity } from '../../lib/checkout-pricing'
 import { lodgingLine } from './booking-items'
 import { itemOrder } from '../../lib/rentals'
 import { wholeCampCode } from '../../lib/whole-camp'
 import { addonCheckoutAmount } from '../../lib/addon-store'
+import { walkInDue } from '../../lib/walk-in'
 
 export const checkoutPageSize = 30
 export const checkoutStatuses = { open:'ยังไม่ Check-out', done:'Check-out แล้ว', all:'ทุกสถานะ' }
@@ -33,8 +35,8 @@ export function checkoutPosition(query) {
 }
 
 export const checkoutCursor = row => row.departure + '|' + row.id
-const checkoutColumns = `b.id,(SELECT reference FROM booking_references WHERE booking=b.id) AS reference,b.arrival,b.departure,b.guest,b.phone,b.total,
-  ci.added_amount + ${addonCheckoutAmount('b.id')} AS checkin_amount,ci.checked_in_at,ci.booked_adults,ci.booked_children,ci.booked_seniors,c.guest_amount,c.discount_amount,c.free_guests,
+const checkoutColumns = `b.id,(SELECT reference FROM booking_references WHERE booking=b.id) AS reference,b.arrival,b.departure,b.guest,b.phone,b.pets,b.pet_kinds,b.total,
+  ci.added_amount + ${addonCheckoutAmount('b.id')} + ${walkInDue('b.id')} AS checkin_amount,${walkInDue('b.id')} AS walkin_due,ci.checked_in_at,ci.booked_adults,ci.booked_children,ci.booked_seniors,c.guest_amount,c.discount_amount,c.free_guests,
   c.version,c.units_milli,c.electricity_rate,c.free_units_per_guest,c.electricity_amount,c.damage_amount,c.other_amount,c.note,c.promptpay,c.completed_at`
 
 // paying_guests: who paid the entry fee in the booking as it was made — its adults, or its seniors when no adult came
@@ -77,7 +79,7 @@ export async function checkoutRows(filters, position = {}, limit = checkoutPageS
   if(filters.plot){clauses.push('EXISTS(SELECT 1 FROM booking_lines pl WHERE pl.booking=b.id AND pl.code=?)');params.push(filters.plot)}
   if (filters.q) {
     const search = value => '%' + value.replace(/[!%_]/g,'!$&') + '%'
-    const phone = filters.q.replace(/[ ()-]/g,'')
+    const phone = thaiPhone(filters.q)
     clauses.push("(b.guest LIKE ? ESCAPE '!' OR b.phone LIKE ? ESCAPE '!' OR b.id = ? OR EXISTS(SELECT 1 FROM booking_references r WHERE r.booking=b.id AND r.reference=?))")
     params.push(search(filters.q),search(phone || filters.q),filters.q.toUpperCase(),filters.q.toUpperCase())
   }

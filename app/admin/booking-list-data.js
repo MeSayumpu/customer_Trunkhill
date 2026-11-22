@@ -2,6 +2,7 @@ import { changesUsedSql } from '../../lib/addon-store'
 import {addMonths} from '../../lib/booking-window'
 import { purgeUnpaidBookings } from '../../lib/booking-cleanup'
 import { database } from '../../lib/db'
+import { thaiPhone } from '../../lib/phone'
 import { effectiveStatus } from '../../lib/payment-rules'
 import { isCalendarDate } from '../../lib/booking-dates'
 import { lodgingLine } from './booking-items'
@@ -14,15 +15,23 @@ const orders = { newest:'b.created_at DESC,b.id DESC', oldest:'b.created_at ASC,
 // booking it points at is not hidden by that default.
 const statusKeys=['pending','review','confirmed','cancelled','all']
 const narrowing=['q','view','from','to','madeFrom','madeTo','kind']
+const bangkokToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok'}).format(new Date())
+// The search form sends the check-in dates every time, often empty or still the default range: only dates the admin
+// changed open the extra filters (booking-controls.jsx).
+export function datesPicked({from,to}) {
+  const today=bangkokToday()
+  return !!(from||to) && !(from===today && to===addMonths(today,3))
+}
 export function bookingFilters(query) {
   const status=statusKeys.includes(query.status) ? query.status : narrowing.some(key=>query[key]!==undefined) ? 'all' : 'review'
   const pending=['pending','review'].includes(status)
-  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok'}).format(new Date())
+  const today=bangkokToday()
   const defaults=query.from===undefined&&query.to===undefined&&!pending
+  const from=pending?'':isCalendarDate(query.from)?query.from:defaults?today:'', to=pending?'':isCalendarDate(query.to)?query.to:defaults?addMonths(today,3):''
   return {
     q:typeof query.q === 'string' ? query.q.trim().slice(0,120) : '',
     status,
-    from:pending?'':isCalendarDate(query.from)?query.from:defaults?today:'', to:pending?'':isCalendarDate(query.to)?query.to:defaults?addMonths(today,3):'',
+    from, to,
     // Day the booking was made (= when the customer was shown the QR to transfer), in Thai time.
     madeFrom:isCalendarDate(query.madeFrom)?query.madeFrom:'', madeTo:isCalendarDate(query.madeTo)?query.madeTo:'',
     kind:['lodging','rental'].includes(query.kind) ? query.kind : '',
@@ -44,7 +53,7 @@ function scope(filters,withPayment=false) {
   let search=''
   if(q) {
     const escaped=q.replace(/[!%_]/g,'!$&')+'%'
-    const phone=q.replace(/[ ()-]/g,'')
+    const phone=thaiPhone(q)
     search=` JOIN (SELECT id FROM bookings WHERE guest LIKE ? ESCAPE '!' UNION SELECT id FROM bookings WHERE id LIKE ? ESCAPE '!'
       UNION SELECT id FROM bookings WHERE phone LIKE ? ESCAPE '!' UNION SELECT booking FROM booking_references WHERE reference LIKE ? ESCAPE '!') found ON found.id=b.id`
     found.push(escaped,escaped,/^\+?\d+$/.test(phone) ? phone+'%' : escaped,escaped)
@@ -80,7 +89,8 @@ export async function bookingRows(filters,offset=0,limit=filters.size) {
   const kept=scope(filters)
   // The page is picked from the bookings alone; payment, reference and item counts are read for its rows only,
   // not for every row skipped on the way to a later page.
-  const [rows]=await database().execute(`SELECT b.id,br.reference,b.guest,b.phone,b.arrival,b.departure,b.total,b.tent_discount,b.reschedule_count,${changesUsedSql('b')} AS changes_used,b.created_at,b.admin_note,
+  const [rows]=await database().execute(`SELECT b.id,br.reference,b.guest,b.phone,b.arrival,b.departure,b.pets,b.pet_kinds,b.total,
+    (SELECT w.pay FROM booking_walkins w WHERE w.booking=b.id) AS walkin_pay,(SELECT w.who FROM booking_walkins w WHERE w.booking=b.id) AS walkin_who,b.tent_discount,b.reschedule_count,${changesUsedSql('b')} AS changes_used,b.created_at,b.admin_note,
     ${effectiveStatus} AS status,p.submitted_at,p.mime AS slip_mime,(p.booking IS NOT NULL) AS payment_required,(p.slip IS NOT NULL) AS has_slip,
     GREATEST(0,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),p.expires_at)) AS pay_seconds,
     EXISTS (SELECT 1 FROM booking_checkouts c WHERE c.booking=b.id AND c.completed_at IS NOT NULL) AS checked_out,

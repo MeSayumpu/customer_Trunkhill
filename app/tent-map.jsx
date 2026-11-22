@@ -6,6 +6,7 @@ import { CustomerIcon } from './customer-icon'
 import { useI18n } from './i18n'
 
 const builtInMap = { src:'/camp-map.webp', ratio:565 / 324 }
+const currentTag = '(เดิม)'
 const statusLabels = { unchecked:'กำลังตรวจสอบ', selected:'เลือกอยู่', available:'ว่าง', booked:'จองแล้ว' }
 const tilt3d = 52
 const spinLimit = 45
@@ -106,7 +107,9 @@ function plotGeometry(row, mapVersion) {
   return { shape, x:position[0], y:position[1], size:tentSize }
 }
 
-export function TentMap({rows, counts, ready, busy, onSelect, mapVersion, zone, large = false, onExpand, label = 'ผังลานกางเต็นท์'}) {
+// current: a plot to tag as "เดิม" (the admin's plot-change picker shows the booking's own plot this way).
+// hint: replaces the line under the map (the booking page says the dates are closed instead of "checking…").
+export function TentMap({rows, counts, ready, busy, onSelect, mapVersion, zone, large = false, onExpand, label = 'ผังลานกางเต็นท์', current = null, hint = ''}) {
   const {t} = useI18n()
   const viewport = useRef(null)
   const camera = useRef(null)
@@ -275,7 +278,7 @@ export function TentMap({rows, counts, ready, busy, onSelect, mapVersion, zone, 
             const activate = () => onSelect(row, selected ? 0 : 1)
             // A Trunkbox room is tagged with its name (TB01) and stands a cabin instead of a tent.
             const room = row.kind === 'room'
-            const tag = room ? t(row.name) : row.code
+            const tag = (room ? t(row.name) : row.code) + (row.code === current ? ' ' + t(currentTag) : '')
             const title = tag + ' · ' + t(statusLabels[status]) + (row.detail ? ' · ' + t(row.detail) : '')
             // Only taken plots (picked by this guest or already booked) stand a tent; a free plot is its outline and code tag, to keep the map calm.
             const pitched = selected || status === 'booked'
@@ -295,7 +298,7 @@ export function TentMap({rows, counts, ready, busy, onSelect, mapVersion, zone, 
     </div>
     </div>
     <p className="tent-map-hint">
-      <CustomerIcon name="tent"/>{ready ? t('แตะล็อกเพื่อเลือก · ว่าง {open} จาก {n} ล็อก',{open:openCount,n:campPlots.length}) : t('กำลังตรวจสอบล็อกว่าง…')}
+      <CustomerIcon name="tent"/>{hint || (ready ? t('แตะล็อกเพื่อเลือก · ว่าง {open} จาก {n} ล็อก',{open:openCount,n:campPlots.length}) : t('กำลังตรวจสอบล็อกว่าง…'))}
     </p>
   </div>
 }

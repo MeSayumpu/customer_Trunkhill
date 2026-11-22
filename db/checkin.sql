@@ -28,3 +28,30 @@ CREATE TABLE IF NOT EXISTS booking_checkin_items (
   created_at DATETIME NOT NULL,
   INDEX booking_checkin_items_booking (booking)
 ) ENGINE=InnoDB;
+
+-- Plots moved by the admin or manager from the check-in day on (the customer's plot had a problem, or they asked for
+-- another one). The booking line takes the new plot at the same price; the nights from from_night on are held on the
+-- new plot, earlier nights stay on the old one. who = 'admin' or 'manager'.
+CREATE TABLE IF NOT EXISTS booking_plot_moves (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  booking CHAR(20) NOT NULL,
+  from_code VARCHAR(24) NOT NULL,
+  from_name VARCHAR(120) NOT NULL,
+  to_code VARCHAR(24) NOT NULL,
+  to_name VARCHAR(120) NOT NULL,
+  from_night DATE NOT NULL,
+  who VARCHAR(10) NOT NULL,
+  moved_at DATETIME NOT NULL,
+  INDEX booking_plot_moves_booking (booking)
+) ENGINE=InnoDB;
+
+-- Bookings the admin or manager made at the camp for guests who walked in (app/admin/walk-in.jsx, lib/walk-in.js).
+-- They are confirmed at once, with no payment window. pay: 'cash' (taken at the desk), 'transfer' (a slip may be kept in
+-- booking_payments), 'checkout' (the booking total is collected with the check-out bill: amount_due).
+CREATE TABLE IF NOT EXISTS booking_walkins (
+  booking CHAR(20) PRIMARY KEY,
+  who VARCHAR(10) NOT NULL,
+  pay VARCHAR(10) NOT NULL,
+  amount_due INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL
+) ENGINE=InnoDB;

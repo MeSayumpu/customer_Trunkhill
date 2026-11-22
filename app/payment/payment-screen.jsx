@@ -17,6 +17,7 @@ import { CustomerIcon } from '../customer-icon'
 import { useConfirm } from '../confirm-dialog'
 import { useI18n } from '../i18n'
 import { useCampOptions } from '../use-camp-options'
+import { petKindsText } from '../../lib/pet-kinds'
 
 export function PaymentScreen({id}) {
   const {contacts} = useCampOptions()
@@ -301,7 +302,7 @@ export function PaymentScreen({id}) {
             <div className="notice"><small>{t('เลขอ้างอิง')}</small><br/><strong>{code}</strong></div>
             <div className="review-cost"><span>{t('วันเข้าพัก')}</span><strong>{displayDate(booking.arrival)}</strong></div>
             <div className="review-cost"><span>{t('วันออก')}</span><strong>{displayDate(booking.departure)} · {t('{n} คืน',{n:nights})}</strong></div>
-            <p>{t('ผู้ใหญ่')} {booking.adults} · {t('เด็ก')} {booking.children} · {t('ผู้สูงอายุ')} {booking.seniors}</p>
+            <p>{t('ผู้ใหญ่')} {booking.adults} · {t('เด็ก')} {booking.children} · {t('ผู้สูงอายุ')} {booking.seniors}{booking.pets > 0 && <> · {t('สัตว์เลี้ยง {n} ตัว',{n:booking.pets})}{petKindsText(booking.pet_kinds,t)}</>}</p>
             <h3>{t('สรุปค่าใช้จ่าย')}</h3>
             <PagedItems items={booking.items} size={3} label={t('รายการค่าใช้จ่าย')}>{page => page.map((item,index) =>
               <div className="review-cost" key={index}><span>{t(item.name)} × {item.quantity}

@@ -859,3 +859,30 @@
 .admin-ui .pay-countdown { color:#8a5a00; font-size:.8rem; font-variant-numeric:tabular-nums; }
 .admin-ui .pay-countdown[data-over] { color:#8796a3; }
 .admin-ui .notice .pay-countdown { font-size:.9rem; color:inherit; }
+
+/* Pets (free, counted only): a brown paw wherever a booking brings them, the same colour as the paw on the customer map. */
+.admin-ui .admin-item-badges .pets { background:#f3e6d6; color:#6b4220; }
+.admin-ui .admin-pets { color:#6b4220; font-weight:700; white-space:nowrap; }
+.admin-ui .pet-icons { display:inline-flex; align-items:center; gap:.15em; vertical-align:-.15em; }
+.admin-ui .pet-icon { width:1.2em; height:1.2em; flex-shrink:0; }
+.admin-ui .admin-pet-kinds { display:grid; gap:6px; }
+.admin-ui .admin-pet-kinds-label { font-size:.875rem; font-weight:500; }
+.admin-ui .admin-pet-kinds > div { display:flex; flex-wrap:wrap; gap:8px; }
+.admin-ui .admin-pet-kind { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:4px 12px 4px 8px; border:1.5px solid #e1e4d9;
+  border-radius:12px; background:#fff; color:#3b2a1a; font-weight:600; cursor:pointer; }
+.admin-ui .admin-pet-kind input { width:20px; height:20px; min-height:0; margin:0; accent-color:#8a5a2b; }
+.admin-ui .admin-pet-kind .pet-icon { width:28px; height:28px; color:#1f1f1f; }
+.admin-ui .admin-pet-kind:has(input:checked) { border-color:#8a5a2b; background:#fbf3ea; }
+.admin-ui .admin-pet-kinds .notice { margin:0; }
+
+/* Plot change at check-in (app/admin/plot-move.jsx): the customer camp map inside the check-in dialog. */
+.admin-ui .plot-move h3 { display:flex; align-items:center; gap:8px; }
+.admin-ui .plot-move-map { border-radius:14px; background:#fff; }
+.admin-ui .plot-move-history { margin:0; padding-left:1.2em; display:grid; gap:4px; font-size:.92rem; }
+
+/* Walk-in bookings (app/admin/walk-in.jsx): the button above the check-in list and the label on such bookings. */
+.admin-ui .walk-in-open { justify-content:flex-end; }
+.admin-ui .walk-in-badge,.admin-ui .admin-item-badges .walk-in { display:inline-block; padding:1px 8px; border-radius:6px; background:#e3ecf7; color:#1f4a7a; font-size:.79rem; font-weight:750; white-space:nowrap; }
+.admin-ui .walk-in-dates,.admin-ui .walk-in-guest { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.admin-ui .walk-in-pay { display:grid; gap:6px; }
+.admin-ui .walk-in-total { margin:0; }

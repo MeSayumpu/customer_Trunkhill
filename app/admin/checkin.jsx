@@ -1,4 +1,6 @@
 import { AdminIcon } from './admin-icon'
+import { PetCount } from './pet-kind-fields'
+import { petKindsText } from '../../lib/pet-kinds'
 import Link, { AdminSearchForm } from '../pending-ui'
 import { today } from '../../lib/camp'
 import { releaseExpiredAddons } from '../../lib/addon-store'
@@ -18,12 +20,19 @@ import { AdminAddonForm } from './addon-form'
 import { BookingAddonList } from './booking-addon-list'
 import { saveAdminAddon } from './addon-actions'
 import { deleteCheckinItem } from './checkin-actions'
+import { petMax } from '../../lib/camp'
+import { moveBookingPlot } from './checkin-actions'
+import { plotMoveBlock, plotMoveOptions, plotMoves } from '../../lib/plot-move'
+import { PlotMove } from './plot-move'
+import { WalkInForm } from './walk-in'
+import { createWalkInBooking } from './walkin-actions'
+import { walkInPayments } from '../../lib/walk-in'
 
 const shortDate = formatDate
 const thaiDateTime = formatDateTime
 const rentalsShown = 3
 
-async function CheckinDialog({booking, query, addonError}) {
+async function CheckinDialog({booking, query, addonError, moveError}) {
   // Additions whose payment time ran out give their stock back first, so the equipment counts below are right.
   await releaseExpiredAddons()
   const date = today()
@@ -34,16 +43,29 @@ async function CheckinDialog({booking, query, addonError}) {
     // "เพิ่มอุปกรณ์ให้เช่า" does it, so the dialog does not show two ways to add the same thing.
     bookingAddons(booking.id),!booking.checked_in_at && !booking.checked_out && booking.arrival > date ? adminAddonOptions(booking.id) : null])
   const guests = await bookingLodgingGuests(booking.id,items)
+  // From the check-in day until check-out the booking can move to another plot at the same price.
+  const moveBlock = plotMoveBlock({ ...booking, status:'confirmed', checked_out:!!booking.checked_out }, items, date)
+  const [moveOptions, moves] = await Promise.all([moveBlock ? null : plotMoveOptions(booking,items).catch(() => null),plotMoves(booking.id)])
   return <AdminDialog title="Check-in" closeUrl={adminUrl('checkin',query)}>
     <dl className="admin-booking-detail checkout-guest">
       <div><dt>ชื่อผู้จอง</dt><dd>{booking.guest}</dd></div>
       <div><dt>เบอร์โทร</dt><dd>{booking.phone}</dd></div>
       <div><dt>วันเข้าพัก – วันออก</dt><dd>{formatDate(booking.arrival)} → {formatDate(booking.departure)}</dd></div>
       <div><dt>รหัสจอง</dt><dd><code>{booking.reference || booking.id}</code></dd></div>
+      {booking.walkin_pay && <div><dt>Walk-in</dt><dd><span className="walk-in-badge">Walk-in</span> {walkInPayments[booking.walkin_pay]}
+        <small className="muted"> · จองโดย{booking.walkin_who === 'manager' ? 'ผู้จัดการ' : 'แอดมิน'}</small></dd></div>}
       {booking.checked_in_at && <div className="checkout-guest-count"><dt>เวลา Check-in</dt><dd><strong>{thaiDateTime(booking.checked_in_at)}</strong><br/>
-        <small>จองไว้ ผู้ใหญ่ {booking.booked_adults} · เด็ก {booking.booked_children} · ผู้สูงอายุ {booking.booked_seniors}</small></dd></div>}
+        <small>จองไว้ ผู้ใหญ่ {booking.booked_adults} · เด็ก {booking.booked_children} · ผู้สูงอายุ {booking.booked_seniors}
+          {booking.booked_pets > 0 && ` · สัตว์เลี้ยง ${booking.booked_pets} ตัว`}</small></dd></div>}
+      {booking.pets > 0 && <div><dt>สัตว์เลี้ยง</dt><dd><PetCount pets={booking.pets} kinds={booking.pet_kinds} unit=" ตัว"/>{petKindsText(booking.pet_kinds)}</dd></div>}
     </dl>
     <div className="checkout-body"><BookingItemsTable items={items} label="รายการที่จอง" guests={guests}/></div>
+    {(moveOptions || moves.length > 0) && <div className="checkout-body stack">
+      {moveError && <p className="notice error" role="alert">{moveError}</p>}
+      {moveOptions ? <PlotMove key={items.map(item => item.code).join(',')} action={moveBookingPlot.bind(null,booking.id,query)} options={moveOptions} moves={moves}/>
+        : <section className="checkout-item stack plot-move"><h3><AdminIcon name="move"/> เปลี่ยนล็อก</h3>
+          <ul className="plot-move-history">{moves.map((move, index) => <li key={index}>ย้ายจาก <strong>{move.from_name}</strong> ไป <strong>{move.to_name}</strong> ตั้งแต่คืนวันที่ {formatDate(move.from_night)}</li>)}</ul></section>}
+    </div>}
     <div className="checkout-body stack">
       <BookingAddonList addons={addons} back={adminUrl('checkin',{...query,view:booking.id})} error={addonError} checkedIn={!!booking.checked_in_at}/>
       {/* Before the arrival day: equipment added ahead, priced like the booking page. From the arrival day the form below adds it. */}
@@ -52,13 +74,13 @@ async function CheckinDialog({booking, query, addonError}) {
     </div>
     <CheckinForm key={booking.id + ':' + added.length + ':' + (booking.checked_in_at || '')}
       action={saveCheckin.bind(null,booking.id,query)}
-      booking={{ adults:booking.adults, children:booking.children, seniors:booking.seniors, checkin_note:booking.checkin_note,
+      booking={{ adults:booking.adults, children:booking.children, seniors:booking.seniors, pets:booking.pets, pet_kinds:booking.pet_kinds, checkin_note:booking.checkin_note,
         checked_in_at:booking.checked_in_at, checked_out:Boolean(booking.checked_out), added_amount:booking.added_amount ?? 0 }}
       gear={gear.map(({code,name,price,available,is_tent}) => ({code,name,price,available,tent:Boolean(is_tent)}))} nights={nights.length}
       added={added.map(({id,name,quantity,unit_price,nights,amount}) => ({id,name,quantity,unit_price,nights,amount}))}
       remove={deleteCheckinItem.bind(null,booking.id,query)}
       canCheckin={booking.arrival <= date} checkoutUrl={adminUrl('checkout',{view:booking.id})}
-      noteMax={checkinNoteMax} guestMax={checkinGuestMax} itemMax={checkinItemMax}/>
+      noteMax={checkinNoteMax} guestMax={checkinGuestMax} petMax={petMax} itemMax={checkinItemMax}/>
   </AdminDialog>
 }
 
@@ -77,6 +99,8 @@ export async function CheckinList({query}) {
   const previous = position.before ? more : Boolean(position.after)
   const next = position.before ? Boolean(page.length) : more
   return <section className="panel stack admin-content checkout-list">
+    {/* Guests who arrive without booking online: booked here, confirmed at once (lib/walk-in.js). */}
+    <div className="actions walk-in-open"><Link className="button" scroll={false} href={adminUrl('checkin',{...current,walkin:'1'})}><AdminIcon name="add"/>จองหน้างาน (Walk-in)</Link></div>
     <AdminSearchForm key={new URLSearchParams(filters).toString()} className="admin-filters checkout-filters">
       <input type="hidden" name="section" value="checkin"/>
       <label>วันเช็กอินตั้งแต่<DateField name="from" defaultValue={filters.from}/></label>
@@ -104,11 +128,12 @@ export async function CheckinList({query}) {
               {arrived ? 'ดูรายละเอียด' : 'เปิด Check-in'}</Link></td>
             <td data-label="วันที่" className="admin-booking-date co-date"><span className="co-date-wide"><strong>{formatDate(row.arrival)}</strong><br/><small>ออก {formatDate(row.departure)}</small></span>
               <span className="co-stay">เข้า <strong>{shortDate(row.arrival)}</strong> · ออก {shortDate(row.departure)} · {nights} คืน</span></td>
-            <td data-label="ล็อก / ห้อง" className="co-lodging">{lodging.join(', ') || '—'}</td>
+            <td data-label="ล็อก / ห้อง" className="co-lodging">{lodging.join(', ') || '—'}
+              {row.pets > 0 && <> <PetCount pets={row.pets} kinds={row.pet_kinds}/></>}</td>
             <td data-label="อุปกรณ์" className={'co-rentals' + (rentals.length ? '' : ' co-empty')}>{rentals.length > 0 ? <ul title={rentals.join('\n')}>
               {rentals.slice(0,rentalsShown).map((item,index) => <li key={index}>{item}</li>)}
               {rentals.length > rentalsShown && <li className="co-more">และอีก {rentals.length - rentalsShown} รายการ</li>}</ul> : '—'}</td>
-            <td data-label="ผู้จอง" className="co-guest"><strong>{row.guest}</strong><br/><small className="co-phone">{row.phone === '-' ? '' : row.phone}</small>
+            <td data-label="ผู้จอง" className="co-guest"><strong>{row.guest}</strong>{row.walkin_pay && <span className="walk-in-badge"> Walk-in</span>}<br/><small className="co-phone">{row.phone === '-' ? '' : row.phone}</small>
               {row.reference && <small className="co-ref">{row.reference}</small>}</td>
             <td data-label="สถานะ" className="co-status"><span className={'admin-status ' + (arrived ? 'confirmed' : 'pending')}>
               {finished ? 'Check-out แล้ว' : row.checked_in_at ? checkinStatuses.done : checkinStatuses.open}</span>
@@ -126,6 +151,10 @@ export async function CheckinList({query}) {
         ? {...filters,before:checkinCursor(page[0])} : filters)}>← หน้าก่อนหน้า</Link>}
       {next && page.length > 0 && <Link className="button secondary" href={adminUrl('checkin',{...filters,after:checkinCursor(page.at(-1))})}>หน้าถัดไป →</Link>}
     </nav>}
-    {detail && <CheckinDialog booking={detail} query={current} addonError={typeof query.addonError === 'string' ? query.addonError : ''}/>}
+    {query.walkin === '1' && !detail && <AdminDialog title="จองหน้างาน (Walk-in)" closeUrl={adminUrl('checkin',current)}>
+      <WalkInForm action={createWalkInBooking.bind(null,current)} today={date}/>
+    </AdminDialog>}
+    {detail && <CheckinDialog booking={detail} query={current} addonError={typeof query.addonError === 'string' ? query.addonError : ''}
+      moveError={typeof query.moveError === 'string' ? query.moveError.slice(0,300) : ''}/>}
   </section>
 }

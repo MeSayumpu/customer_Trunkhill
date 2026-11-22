@@ -3,6 +3,7 @@ import {customerExperienceSchema} from './customer-experience-schema.mjs'
 import { createConnection } from 'mysql2/promise'
 import { tentCodes } from '../lib/rentals.js'
 import { wholeCampCode, wholeCampName } from '../lib/whole-camp.js'
+import { thaiPhone } from '../lib/phone.js'
 
 if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL in .env.local first')
 
@@ -54,12 +55,26 @@ async function initBase() {
   await connection.query(await readFile(new URL('../db/checkin.sql',import.meta.url),'utf8'))
   // Equipment added after booking (customer with a slip, or admin before check-in).
   await connection.query(await readFile(new URL('../db/booking-addons.sql',import.meta.url),'utf8'))
+  // Cafe menu shared by every phone and tablet; started with a few drinks the first time, then left to the admin.
+  const [[cafeMenuTable]] = await connection.execute("SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='cafe_menu'")
+  await connection.query(await readFile(new URL('../db/cafe.sql',import.meta.url),'utf8'))
+  if (!cafeMenuTable) await connection.query('INSERT INTO cafe_menu (name,price,sort_order) VALUES ?',[[
+    ['อเมริกาโน่เย็น',55,0],['ลาเต้เย็น',60,1],['คาปูชิโน่เย็น',60,2],['ชาไทยเย็น',50,3],['โกโก้เย็น',50,4],['น้ำผึ้งมะนาว',45,5]]])
+  // Pets the customer brings (free, counted only): shown on the plot map. booked_pets = the count before check-in changed it.
+  await ensureColumns([['bookings','pets','TINYINT UNSIGNED NOT NULL DEFAULT 0'],['booking_checkins','booked_pets','TINYINT UNSIGNED NULL']])
+  // Which pets: "dog", "cat" or "dog,cat" (lib/pet-kinds.js). NULL for bookings made before it was asked.
+  await ensureColumns([['bookings','pet_kinds','VARCHAR(10) NULL']])
+  // Phones are kept the local way (lib/phone.js): bookings made with +66 / 0066 / 66 numbers get the 0… form, so the
+  // customer still finds them (the booking lookup turns what they type into that form).
+  const [intlPhones] = await connection.execute("SELECT id,phone FROM bookings WHERE phone LIKE '+66%' OR phone LIKE '66%' OR phone LIKE '0066%'")
+  for (const row of intlPhones) if (thaiPhone(row.phone) !== row.phone)
+    await connection.execute('UPDATE bookings SET phone=? WHERE id=?',[thaiPhone(row.phone),row.id])
   // New tables take the database's default collation, which on an upgraded site differs from the older bookings table;
   // they are joined on the booking id, so they are given the same character set and collation as bookings.id.
   const [[bookingId]] = await connection.execute(
     "SELECT character_set_name AS charset,collation_name AS collation FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='bookings' AND column_name='id'")
   if (/^\w+$/.test(bookingId?.charset || '') && /^\w+$/.test(bookingId?.collation || ''))
-    for (const table of ['booking_checkins','booking_checkin_items','booking_addons'])
+    for (const table of ['booking_checkins','booking_checkin_items','booking_addons','booking_plot_moves','booking_walkins'])
       await connection.query(`ALTER TABLE ${table} CONVERT TO CHARACTER SET ${bookingId.charset} COLLATE ${bookingId.collation}`)
   await ensureColumns([['payment_config','bank_name','VARCHAR(120) NULL'],['payment_config','bank_account','VARCHAR(20) NULL']])
   const [[galleryCaption]] = await connection.execute(

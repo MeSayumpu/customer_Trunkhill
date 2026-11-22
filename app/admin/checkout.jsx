@@ -1,5 +1,6 @@
 
 import { AdminIcon } from './admin-icon'
+import { PetCount } from './pet-kind-fields'
 import Link, { AdminSearchForm } from '../pending-ui'
 import { today } from '../../lib/camp'
 import { checkoutDue, electricityFormula, extraCharge } from '../../lib/checkout-pricing'
@@ -84,7 +85,7 @@ async function CheckoutDialog({booking, query, review}) {
       <div><dt>รหัสจอง</dt><dd><code>{booking.reference||booking.id}</code></dd></div>
       <div className="checkout-guest-count"><dt>จำนวนผู้เข้าพัก</dt><dd><strong>{booking.guest_count} คน</strong>
         {booking.booked_adults != null && <span className="checkout-booked-guests"> · จองไว้ {booking.booked_adults + booking.booked_children + booking.booked_seniors} คน</span>}<br/>
-        <small>ผู้ใหญ่ {booking.adults} · เด็ก {booking.children} · ผู้สูงอายุ {booking.seniors}</small>
+        <small>ผู้ใหญ่ {booking.adults} · เด็ก {booking.children} · ผู้สูงอายุ {booking.seniors}{booking.pets > 0 && <> · สัตว์เลี้ยง <PetCount pets={booking.pets} kinds={booking.pet_kinds} unit=" ตัว"/></>}</small>
       </dd></div>
     </dl>
     <CheckoutItems items={items} nights={nights} guests={guests}/>
@@ -137,7 +138,8 @@ export async function CheckoutList({query}) {
               {row.completed_at ? 'ดูรายละเอียด' : 'เปิด Check-out'}</Link></td>
             <td data-label="วันที่" className="admin-booking-date co-date"><span className="co-date-wide"><strong>{formatDate(row.departure)}</strong><br/><small>เข้าพัก {formatDate(row.arrival)}</small></span>
               <span className="co-stay">ออก <strong>{shortDate(row.departure)}</strong> · เข้าพัก {shortDate(row.arrival)} · {nights} คืน</span></td>
-            <td data-label="ล็อก / ห้อง" className="co-lodging">{lodging.join(', ') || '—'}</td>
+            <td data-label="ล็อก / ห้อง" className="co-lodging">{lodging.join(', ') || '—'}
+              {row.pets > 0 && <> <PetCount pets={row.pets} kinds={row.pet_kinds}/></>}</td>
             <td data-label="อุปกรณ์" className={'co-rentals' + (rentals.length ? '' : ' co-empty')}>{rentals.length > 0 ? <ul title={rentals.join('\n')}>
               {rentals.slice(0,rentalsShown).map((item,index) => <li key={index}>{item}</li>)}
               {rentals.length > rentalsShown && <li className="co-more">และอีก {rentals.length - rentalsShown} รายการ</li>}</ul> : '—'}</td>

@@ -11,10 +11,12 @@ export const adminSections = {
   plotMap: 'จัดการผังลาน',
   settings: 'ตั้งค่าแคมป์',
   storage: 'พื้นที่จัดเก็บ',
+  cafe: 'คาเฟ่',
 }
 
 export const adminMenuGroups = [
   { id:'operations', label:'การจอง Check-in และ Check-out', sections:['bookings','checkin','checkout','blockedPhones'] },
+  { id:'cafe', label:'คาเฟ่', sections:['cafe'] },
   { id:'inventory', label:'ลานและอุปกรณ์', sections:['plots','rooms','gear','plotMap','zoneMedia'] },
   { id:'configuration', label:'การตั้งค่า', sections:['settings','storage'] },
 ]

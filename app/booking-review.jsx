@@ -1,6 +1,9 @@
 'use client'
 
 import { CustomerIcon } from './customer-icon'
+import { PetIcons } from './pet-icon'
+import { petKindsText } from '../lib/pet-kinds'
+import { thaiPhone, validPhone } from '../lib/phone'
 
 import Link from './pending-ui'
 import { Fragment, useRef, useState } from 'react'
@@ -73,7 +76,7 @@ export function BookingReview({
   function submit(event){
     const form=event.currentTarget, data=new FormData(form), errors={}
     if(!String(data.get('guest')||'').trim())errors.guest=t('กรุณากรอกชื่อผู้จอง')
-    if(!/^\+?\d{8,15}$/.test(String(data.get('phone')||'').replace(/[ ()-]/g,'')))errors.phone=t('กรุณากรอกเบอร์โทรให้ถูกต้อง')
+    if(!validPhone(thaiPhone(String(data.get('phone')||''))))errors.phone=t('กรุณากรอกเบอร์โทรให้ถูกต้อง เช่น 0812345678')
     setFieldErrors(errors)
     if(Object.keys(errors).length){event.preventDefault();form.elements[Object.keys(errors)[0]].focus();return}
     book(event)
@@ -88,6 +91,10 @@ export function BookingReview({
   const total = pricing?.total ?? 0
   const personPricing = !wholeCamp && settings?.mode === 'person'
   const plotCount = lodging.filter(row => row.kind === 'plot').length
+  // Pets are free: a 0-baht line, like the free guests.
+  const petLine = plotGuests?.pets > 0 && <div className="review-cost review-free-guests">
+    <span><PetIcons value={plotGuests.petKinds}/> {t('สัตว์เลี้ยง {n} ตัว',{n:plotGuests.pets})}{petKindsText(plotGuests.petKinds,t)}</span><span>{money(0)}</span>
+  </div>
   const mixedLodging = plotCount > 0 && lodging.some(row => row.kind === 'room')
   const backProps = amendment ? {href:'/booking',onClick:event=>{event.preventDefault();amendment.onBack()}} : {href:'/'}
   const limit = settings?.reschedule_limit ?? rescheduleLimit
@@ -203,11 +210,13 @@ export function BookingReview({
           {plotGuests?.children > 0 && <div className="review-cost review-free-guests">
             <span>{t('ราคาเด็ก {n} คน',{n:plotGuests.children})}</span><span>{money(0)}</span>
           </div>}
+          {petLine}
           <div className="review-cost review-lodging-subtotal">
             <span>{t('รวมค่าลานตามจำนวนคน')}</span>
             <span>{money(pricing?.plotTotal ?? 0)}</span>
           </div>
         </div>}
+        {group === 'plot' && !(personPricing && plotCount > 0) && petLine && <div className="review-lodging-summary">{petLine}</div>}
         {/* Seniors with no adult are billed as adults; say so where the plot charges are shown. */}
         {group === 'plot' && pricing?.seniorsAsAdults && <p className="small muted review-senior-note" role="note">* {t('กรณีผู้สูงอายุเข้าพักโดยไม่มีผู้ใหญ่ จะคิดราคาผู้สูงอายุตามราคาผู้ใหญ่')}</p>}
         {group === 'room' && mixedLodging && <div className="review-lodging-summary">
@@ -238,7 +247,7 @@ export function BookingReview({
           <label className="review-field">{t('ชื่อผู้จอง')}<input aria-invalid={!!fieldErrors.guest} aria-describedby={fieldErrors.guest ? "guest-error" : undefined} name="guest" autoComplete="name" maxLength={120} required disabled={bookingBusy || !!receipt}
             {...(amendment?{value:amendment.guest,onChange:event=>amendment.setGuest(event.target.value)}:{})}/>{fieldErrors.guest&&<small id="guest-error" className="field-error" role="alert">{fieldErrors.guest}</small>}</label>
           <label className="review-field">{t('เบอร์โทร')}<input aria-invalid={!!fieldErrors.phone} aria-describedby={fieldErrors.phone ? "phone-error" : undefined} name="phone" type="tel" autoComplete="tel" maxLength={24} required disabled={bookingBusy || !!receipt}
-            {...(amendment?{value:amendment.phone,readOnly:true}:{})}/>{fieldErrors.phone&&<small id="phone-error" className="field-error" role="alert">{fieldErrors.phone}</small>}</label>
+            {...(amendment?{value:amendment.phone,readOnly:true}:{onBlur:event=>{event.target.value=thaiPhone(event.target.value)}})}/>{fieldErrors.phone&&<small id="phone-error" className="field-error" role="alert">{fieldErrors.phone}</small>}</label>
         </section>
         <section className="panel review-card stack">
           <h2>{t('สรุปค่าใช้จ่าย')}</h2>

@@ -34,11 +34,13 @@ function ElectricityBreakdown({formula, usage}) {
 
 // total (baht) already holds the equipment added at check-in; added (satang) is that part, shown on its own line
 // because it is paid now together with the check-out charges.
-function CheckoutTotals({total, added = 0, guest = 0, discount = 0, electricity, damage, other}) {
+// walkIn (satang, part of added): a walk-in booking whose total is collected now (lib/walk-in.js), on a line of its own.
+function CheckoutTotals({total, added = 0, walkIn = 0, guest = 0, discount = 0, electricity, damage, other}) {
   const extra = electricity + damage + other + guest - discount
   return <dl className="checkout-totals">
-    <div><dt>ยอดจองเดิม</dt><dd>{baht(total * 100 - added)}</dd></div>
-    {added > 0 && <div><dt>อุปกรณ์ที่เพิ่มภายหลัง (ยังไม่ชำระ)</dt><dd>{baht(added)}</dd></div>}
+    {(total * 100 - added > 0 || !walkIn) && <div><dt>ยอดจองเดิม</dt><dd>{baht(total * 100 - added)}</dd></div>}
+    {walkIn > 0 && <div><dt>ค่าจอง Walk-in (ยังไม่ชำระ)</dt><dd>{baht(walkIn)}</dd></div>}
+    {added - walkIn > 0 && <div><dt>อุปกรณ์ที่เพิ่มภายหลัง (ยังไม่ชำระ)</dt><dd>{baht(added - walkIn)}</dd></div>}
     <div><dt>ค่าไฟ</dt><dd>{baht(electricity)}</dd></div>
     <div><dt>ค่าของชำรุด</dt><dd>{baht(damage)}</dd></div>
     <div><dt>ค่าใช้จ่ายอื่น ๆ</dt><dd>{baht(other)}</dd></div>
@@ -99,7 +101,7 @@ export function CheckoutForm({action, booking, lodging, savedFormula, currentFor
   // A discount only lowers what is collected now; the server refuses one that is larger.
   const discountTooBig = Boolean(charges) && discountSatang > charged
   const extra = charged - (charges ? discountSatang : 0)
-  const totals = charges && <CheckoutTotals total={booking.total} added={added} guest={guestSatang} discount={discountSatang} {...charges}/>
+  const totals = charges && <CheckoutTotals total={booking.total} added={added} walkIn={Number(booking.walkin_due ?? 0) * 100} guest={guestSatang} discount={discountSatang} {...charges}/>
   const bookedGuests = booking.booked_adults != null && `จองไว้ ผู้ใหญ่ ${booking.booked_adults} · เด็ก ${booking.booked_children} · ผู้สูงอายุ ${booking.booked_seniors}`
   // Two steps: 1 enter and save the charges, 2 take the extra payment and confirm. Step 2 needs the saved amounts,
   // so it opens only while nothing on step 1 is unsaved; the admin can go back to step 1 at any time before confirming.

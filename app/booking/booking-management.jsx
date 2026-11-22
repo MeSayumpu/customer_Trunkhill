@@ -17,6 +17,7 @@ import { CampHeader, MobileCampMenu, useCampDetails } from '../camp-navigation'
 import { useI18n } from '../i18n'
 import { useCampOptions } from '../use-camp-options'
 import { contactHref } from '../../lib/camp-contacts'
+import { petKindsText } from '../../lib/pet-kinds'
 
 const dateRange = ({arrival,departure}) => displayDate(arrival) + ' – ' + displayDate(departure)
 
@@ -26,7 +27,7 @@ function BookingSummary({booking}) {
     ? (booking.payment_submitted ? 'รอตรวจสอบการชำระเงิน' : 'รอชำระเงิน') : statuses[booking.status]
   // Lines arrive as plots, rooms, then rentals in the rental menu's order (itemOrder in lib/rentals).
   const lines = booking.lines
-  const guests = guestTypes.map(([key,label]) => t(label) + ' ' + booking[key]).join(' · ')
+  const guests = guestTypes.map(([key,label]) => t(label) + ' ' + booking[key]).join(' · ') + (booking.pets > 0 ? ' · ' + t('สัตว์เลี้ยง {n} ตัว',{n:booking.pets}) + petKindsText(booking.pet_kinds,t) : '')
   // Additions on the total (lib/addon-store.js applyAddon); cancelled ones were taken back off it.
   const added = { confirmed:0, waiting:0 }
   for (const row of booking.addons ?? []) if (row.status !== 'cancelled') added[row.status === 'confirmed' ? 'confirmed' : 'waiting'] += row.amount

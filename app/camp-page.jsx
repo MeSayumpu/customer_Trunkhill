@@ -7,8 +7,10 @@ import Link, { PendingScreen } from './pending-ui'
 import { useRouter } from 'next/navigation'
 import {useCampOptions} from './use-camp-options'
 import { money, stayPricing } from '../lib/pricing'
-import { DatePicker, GuestPicker, displayDate, guestTypes } from './booking-pickers'
+import { DatePicker, GuestPicker, blockedDays, displayDate, guestTypes, stayBlocked, petKindMissing } from './booking-pickers'
 import { RoomGuestPicker } from './room-guest-picker'
+import { PetIcons } from './pet-icon'
+import { parsePetKinds } from '../lib/pet-kinds'
 import { BookingReview } from './booking-review'
 import { BookingSteps } from './booking-steps'
 import { PageHero } from './page-hero'
@@ -76,12 +78,26 @@ export default function CampPage({ review: initialReview = false, amendment = nu
   const [counts,setCounts] = useState({})
   const [wholeCamp,setWholeCamp] = useState(false)
   const [rentalsByLock,setRentalsByLock] = useState({})
-  const [guests,setGuests] = useState({adults:0,children:0,seniors:0})
+  const [guests,setGuests] = useState({adults:0,children:0,seniors:0,pets:0,petKinds:[]})
   // Guests of each picked Trunkbox room: {code:{adults,seniors,children}}. The guests state above is for the plots only.
   const [roomGuests,setRoomGuests] = useState({})
   const [roomPick,setRoomPick] = useState(null)
   const [guestWarning,setGuestWarning] = useState(false)
   const [availabilityError,setAvailabilityError] = useState('')
+  // Red days of the date picker (closed / whole camp), read when the page opens and each time the picker opens.
+  const [blocked,setBlocked] = useState(null)
+  const [closedNotice,setClosedNotice] = useState('')
+  async function loadBlocked() {
+    try {
+      const data = await read('/api/camp?blocked=1')
+      // Rescheduling a whole-camp booking: its own nights are not in the way.
+      const own = amendment?.booking.lines.some(row => row.code === wholeCampCode) ? amendment.booking : null
+      setBlocked(own ? { ...data, wholeCamp:data.wholeCamp.filter(night => night < own.arrival || night >= own.departure) } : data)
+    } catch {}
+  }
+  useEffect(() => { void loadBlocked() }, [amendment])
+  // The closed note is worded by the server in the page's language: ask again when the language changes.
+  useEffect(() => { if (closedNotice) void checkDates(arrival,departure,true) }, [lang]) // eslint-disable-line react-hooks/exhaustive-deps
   const [bookingError,setBookingError] = useState('')
   // Rows of the "choose again" dialog while a booking was refused for items that are not free; null = closed.
   const [unavailable,setUnavailable] = useState(null)
@@ -104,6 +120,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
     activeCheck.current = controller
     setLoading(true)
     setAvailabilityError('')
+    setClosedNotice('')
     try {
       const data = amendment
         ? await read('/api/camp',{action:'editCatalog',id:amendment.booking.id,phone:amendment.phone,arrival:start,departure:end},controller.signal)
@@ -119,7 +136,9 @@ export default function CampPage({ review: initialReview = false, amendment = nu
     } catch (error) {
       if (!controller.signal.aborted) {
         setChecked(null)
-        setAvailabilityError(error.message)
+        // A closed period shows as the faint note over the camp map, not as an error box.
+        if (error.reason === 'closed') setClosedNotice(error.message)
+        else setAvailabilityError(error.message)
       }
     } finally {
       if (!controller.signal.aborted) setLoading(false)
@@ -141,7 +160,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
       }
       setCounts(counts);setRentalsByLock(rentals)
       setWholeCamp(booking.lines.some(row=>row.code===wholeCampCode))
-      setGuests({adults:booking.adults,children:booking.children,seniors:booking.seniors})
+      setGuests({adults:booking.adults,children:booking.children,seniors:booking.seniors,pets:booking.pets||0,petKinds:parsePetKinds(booking.pet_kinds) ?? []})
       const firstZone=booking.lines.find(row=>counts[row.code]>0&&tabs.some(([id])=>id===row.zone))?.zone
       if(firstZone)setZone(firstZone)
       setArrival(booking.arrival);setDeparture(booking.departure)
@@ -155,7 +174,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
     const start = validDraft ? draft.arrival : currentDate
     const end = validDraft ? draft.departure : nextDay(start)
     if (validDraft) {
-      setGuests(draft.guests)
+      setGuests({pets:0,petKinds:[],...draft.guests})
       setCounts(draft.counts)
       setWholeCamp(draft.wholeCamp === true)
       setRentalsByLock(draft.rentalsByLock || {})
@@ -256,6 +275,8 @@ export default function CampPage({ review: initialReview = false, amendment = nu
   // come with the booking) or with only Trunkbox rooms in play (guests are entered per room when a room is picked).
   async function datesChosen(start, end) {
     if (!(await changeDates(start,end)) || amendment || roomsOnlyMode || guestCount) return
+    // Nothing can be booked on a closed or whole-camp night, so the guest count is not asked for.
+    if (stayBlocked(blockedDays(blocked),start,end)) return
     // On the next frame: the date picker closes first, so only one popup is open.
     requestAnimationFrame(() => { if (!guestDialog.current?.open) { guestDialog.current.showModal(); guestDialog.current.scrollTop = 0 } })
   }
@@ -346,6 +367,12 @@ export default function CampPage({ review: initialReview = false, amendment = nu
     // Plots are priced by the guests of the main picker, so a plot needs them even when a room already has guests.
     // No guests yet: straight to the guest picker, no warning first.
     if (!guestCount) {
+      guestDialog.current.showModal()
+      guestDialog.current.scrollTop = 0
+      return
+    }
+    // Pets counted but neither dog nor cat ticked: back to the guest picker (it shows why). Rooms take no pets.
+    if (!onlyRooms && petKindMissing(guests)) {
       guestDialog.current.showModal()
       guestDialog.current.scrollTop = 0
       return
@@ -449,6 +476,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
       items:selected.map(({code,quantity,guests}) => guests ? {code,quantity,guests} : {code,quantity}), expectedTotal:total,
       ...(tier ? { expectedWholeCampFreeUnits:tier.freeUnits } : {}),
       ...(rentalLines.length ? { rentalLines } : {}),
+      ...(!onlyRooms && guests.pets > 0 ? { pets:guests.pets, petKinds:guests.petKinds || [] } : {}),
     }
     const fingerprint = JSON.stringify(payload)
     if (request.current?.fingerprint !== fingerprint) request.current = {
@@ -535,7 +563,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
       </header>
       <dl className="summary-facts">
         <div><dt><CustomerIcon name="calendar"/>{t('เข้าพัก')}</dt><dd>{dateLabel}{nights ? ' · ' + t('{n} คืน',{n:nights}) : ''}</dd></div>
-        <div><dt><CustomerIcon name="guests"/>{t('ผู้เข้าพัก')}</dt><dd>{t('{n} คน',{n:guestCount})}</dd></div>
+        <div><dt><CustomerIcon name="guests"/>{t('ผู้เข้าพัก')}</dt><dd>{t('{n} คน',{n:guestCount})}{!onlyRooms && guests.pets > 0 && <> · <PetIcons value={guests.petKinds}/> {guests.pets}</>}</dd></div>
       </dl>
       {summaryItems || <div className="summary-empty">
         <TentGlyph status="available"/>
@@ -571,7 +599,9 @@ export default function CampPage({ review: initialReview = false, amendment = nu
   const welcomeText = (thai,english,fallback) => lang === 'en' && english?.trim() ? english : t(thai ?? fallback)
   const welcomeTitle = catalog?.settings.welcome_title_enabled !== 0 && welcomeText(catalog?.settings.welcome_title,catalog?.settings.welcome_title_en,'เลือกวันพัก แล้วเลือกมุมโปรดของคุณ')
   const welcomeSubtitle = catalog?.settings.welcome_subtitle_enabled !== 0 && welcomeText(catalog?.settings.welcome_subtitle,catalog?.settings.welcome_subtitle_en,'วันเข้าพัก · จำนวนคน · ล็อกหรือห้องพัก')
-  const mapProps = { rows:visible, counts, ready, busy:bookingBusy, onSelect:selectPlot, mapVersion:catalog?.settings.map_version }
+  const mapNote = closedNotice ? msg(closedNotice) : ready && catalog.wholeCampBooked ? t('ช่วงวันที่เลือกมีผู้เหมาลานแล้ว กรุณาเลือกวันใหม่') : ''
+  const mapProps = { rows:visible, counts, ready, busy:bookingBusy, onSelect:selectPlot, mapVersion:catalog?.settings.map_version,
+    hint:mapNote ? t('เลือกวันอื่นเพื่อดูล็อกว่าง') : '' }
   // The map also shows the Trunkbox rooms the admin has drawn on it. A room counts as picked once its guests are set
   // (as on the Trunkbox tab) or when it is rented together with a plot.
   const mapRows = allRows.filter(row => row.kind === 'plot' || (!wholeCamp && row.kind === 'room'))
@@ -605,7 +635,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
       <main className="camp-shell flow-shell">
       <BookingReview {...{ ready, loading, availabilityError, selected, nights, pricing, arrival, departure, guestSummary,
         bookingBusy, bookingError, receipt, book, select, confirmRentals, hosts, rentalLines, combined, wholeCamp, wholeCampError }}
-        freeUnits={tier?.freeUnits} plotGuests={guests}
+        freeUnits={tier?.freeUnits} plotGuests={onlyRooms ? { ...guests, pets:0, petKinds:[] } : guests}
         gear={allRows.filter(row => row.kind === 'gear' || (!wholeCamp && row.kind === 'room'))} rentalsByLock={rentalsByLock}
         onRetry={() => checkDates(arrival, departure, true)}
         settings={catalog?.settings}
@@ -625,6 +655,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
           <div className="search-card">
             <button className="search-field" disabled={!today || bookingBusy} onClick={() => {
               setDatePickerKey(key => key + 1)
+              void loadBlocked()
               dateDialog.current.showModal()
               dateDialog.current.scrollTop = 0
             }}>
@@ -640,10 +671,12 @@ export default function CampPage({ review: initialReview = false, amendment = nu
                 guestDialog.current.scrollTop = 0
               }}>
               <span className="search-field-icon" aria-hidden="true"><CustomerIcon name="guests"/></span>
-              <span className="search-field-text"><span>{t('ผู้เข้าพัก')}</span><strong>{guestCount ? t('{n} คน',{n:guestCount}) : roomsOnlyMode ? t('ระบุเมื่อเลือกห้อง') : t('เพิ่มผู้เข้าพัก')}</strong></span>
+              <span className="search-field-text"><span>{t('ผู้เข้าพัก')}</span><strong>{guestCount ? t('{n} คน',{n:guestCount}) : roomsOnlyMode ? t('ระบุเมื่อเลือกห้อง') : t('เพิ่มผู้เข้าพัก')}
+                {guestCount > 0 && !onlyRooms && guests.pets > 0 && <span className="search-field-pets"> · <PetIcons value={guests.petKinds}/> {t('{n} ตัว',{n:guests.pets})}</span>}</strong></span>
             </button>
           </div>
 
+          {closedNotice && mode !== 'plots' && <p className="notice error" role="status">{msg(closedNotice)}</p>}
           {availabilityError && <div className="notice error actions" role="alert"><span>{msg(availabilityError)}</span>
             <button className="button secondary" onClick={() => checkDates(arrival,departure,true)}>{t('ลองอีกครั้ง')}</button></div>}
           {returnNotice && <div className="notice actions" role="status"><span>{returnNotice.reason === 'expired'
@@ -681,8 +714,9 @@ export default function CampPage({ review: initialReview = false, amendment = nu
                   <CustomerIcon name="gallery"/>{t('ดูรูป')}
                 </button>
               </header>
-              {ready && catalog.wholeCampBooked && <p className="notice error" role="status">{t('ช่วงวันที่เลือกมีผู้เหมาลานแล้ว กรุณาเลือกวันใหม่')}</p>}
               <div className="map-panel-body" aria-busy={loading || undefined}>
+                {/* Closed, or booked as a whole camp: said faintly across the map, which shows nothing free. */}
+                {!loading && mapNote && <p className="map-blocked-note" role="status"><span>{mapNote}</span></p>}
                 {hasMap ? <TentMap {...mapProps} rows={mapRows} counts={mapCounts} onExpand={() => setMapOpen(true)}/>
                   : !ready ? <p className="empty">{t('เลือกวันเข้าพักเพื่อดูรายการว่าง')}</p>
                   : visible.length ? <TentList {...mapProps}/>
@@ -712,7 +746,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
 
     <dialog ref={dateDialog} className="dialog booking-picker" aria-labelledby="date-title">
       <form method="dialog" className="dialog-close"><button className="icon-button" aria-label={t('ปิดตัวเลือกวันที่')}><CustomerIcon name="close"/></button></form>
-      {today && <DatePicker key={datePickerKey} dialog={dateDialog} arrival={arrival} departure={departure} today={today} bookingWindow={catalog?.settings.booking_window} onConfirm={datesChosen}/>}
+      {today && <DatePicker key={datePickerKey} dialog={dateDialog} arrival={arrival} departure={departure} today={today} bookingWindow={catalog?.settings.booking_window} blocked={blocked} onConfirm={datesChosen}/>}
     </dialog>
     <dialog ref={guestDialog} className="dialog booking-picker" aria-labelledby="guest-title">
       <form method="dialog" className="dialog-close"><button className="icon-button" aria-label={t('ปิดตัวเลือกผู้เข้าพัก')}><CustomerIcon name="close"/></button></form>

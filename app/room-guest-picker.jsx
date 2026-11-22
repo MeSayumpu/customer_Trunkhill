@@ -11,6 +11,7 @@ export const roomGuestText = (guests,t) => guestTypes.filter(([key]) => guests[k
 
 // Guests of one Trunkbox room. Unlike the plot picker, seniors pay like adults here, so only children are free.
 // Adults + seniors + children together may not exceed what the room takes.
+// Trunkbox rooms take no pets (lib/camp.js reserve refuses pets on a stay of rooms only), so there is no pets row here.
 export function RoomGuestPicker({room, initial, onConfirm, onCancel, guestInfo}) {
   const {t,money,lang} = useI18n()
   const info = normalizeGuestTypes(guestInfo)
@@ -34,6 +35,7 @@ export function RoomGuestPicker({room, initial, onConfirm, onCancel, guestInfo})
         <span>{t('คน')}</span>
       </div>
     </div>)}
+    <p className="room-no-pets small">{t('ห้อง Trunkbox ไม่รับสัตว์เลี้ยง')}</p>
     <div className="guest-rate"><strong>{t('ค่าห้องพัก')}</strong>
       <ul className="room-rate-list">
         <li>{t('{price}/คืน สำหรับ {base} คน',{price:money(room.price),base:room.room_base_guests})}</li>

@@ -68,7 +68,8 @@ async function rentalPhotos(row, name) {
 }
 
 // One row with − / + for any rental: tents, rooms and equipment all allow several items.
-// The photo opens large (onView) so the guest can see the tent or the equipment before renting it.
+// The photo opens large (onView) so the guest can see the tent or the equipment before renting it. Under the name: the
+// details the admin wrote for the item (inventory.detail, in English when the admin gave it), then the price.
 function Counter({row, quantity, adjust, price, onView}) {
   const {t} = useI18n()
   const max = Math.min(100, Number(row.available))
@@ -77,7 +78,7 @@ function Counter({row, quantity, adjust, price, onView}) {
     <div className="rental-product">{hasRentalPhoto(row) && onView
       ? <button type="button" className="rental-photo-button" aria-label={t('ดูรูปใหญ่ {name}',{name:t(row.name)})} aria-haspopup="dialog"
           onClick={event => onView(row,event.currentTarget)}><RentalPhoto row={row}/><span className="rental-photo-zoom" aria-hidden="true"><CustomerIcon name="expand"/></span></button>
-      : <RentalPhoto row={row}/>}<span>{t(row.name)}<small>{price}</small>{max === 0 && <small className="rental-unavailable">{t('อุปกรณ์ไม่ว่างให้เช่า')}</small>}</span></div>
+      : <RentalPhoto row={row}/>}<span>{t(row.name)}{row.detail && <small className="rental-detail">{t(row.detail)}</small>}<small>{price}</small>{max === 0 && <small className="rental-unavailable">{t('อุปกรณ์ไม่ว่างให้เช่า')}</small>}</span></div>
     <div className="guest-counter">
       <button type="button" aria-label={t('ลด {name}',{name:t(row.name)})} disabled={quantity === 0}
         onClick={() => adjust(row.code, -1, max)}><CustomerIcon name="minus"/></button>
@@ -131,7 +132,8 @@ export function RentalPicker({ dialog, rows, draft, setDraft, onConfirm, hostNam
     </div>
     <div className="rental-columns">
       <section className="stack" hidden={view !== 'stay'}>
-        <div className="rental-heading"><h2>{t('เช่าเต็นท์')}</h2><span className="small">{t('เลือกได้หลายหลัง · ราคาต่อหลังต่อคืน')}</span></div>
+        <div className="rental-heading"><h2>{t('เช่าเต็นท์')}</h2><span className="small">{t('เลือกได้หลายหลัง · ราคาต่อหลังต่อคืน')}</span>
+          <p className="rental-no-pets small">{t('ไม่อนุญาตสัตว์เลี้ยงเข้าพัก')}</p></div>
         {stays.length === 0 && <p className="muted">{t('ยังไม่มีรายการให้เลือก')}</p>}
         {stays.map(row => <Counter key={row.code} row={row} quantity={draft[row.code] || 0} adjust={adjust} onView={openPhoto} price={t('{price} / คืน',{price:money(row.price)})}/>)}
       </section>
