@@ -10,6 +10,8 @@ export async function readCamp(url, data, signal) {
     if (Array.isArray(result.unavailable)) error.unavailable = result.unavailable
     // 'closed': the dates fall in a period the camp is closed (lib/camp.js openCalendar).
     if (result.reason) error.reason = result.reason
+    // The admin's welcome text when the dates were refused (lib/camp.js catalog).
+    if (result.welcome) error.welcome = result.welcome
     throw error
   }
   return result

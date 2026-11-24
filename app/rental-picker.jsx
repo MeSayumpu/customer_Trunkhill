@@ -132,8 +132,8 @@ export function RentalPicker({ dialog, rows, draft, setDraft, onConfirm, hostNam
     </div>
     <div className="rental-columns">
       <section className="stack" hidden={view !== 'stay'}>
-        <div className="rental-heading"><h2>{t('เช่าเต็นท์')}</h2><span className="small">{t('เลือกได้หลายหลัง · ราคาต่อหลังต่อคืน')}</span>
-          <p className="rental-no-pets small">{t('ไม่อนุญาตสัตว์เลี้ยงเข้าพัก')}</p></div>
+        <div className="rental-heading"><h2>{t('เช่าเต็นท์')}</h2><span className="small">{t('เลือกได้หลายหลัง · ราคาต่อหลัง/2ท่าน/คืน')}</span>
+          <p className="rental-no-pets small">{t('ไม่อนุญาตให้นำสัตว์เลี้ยงเข้าพัก')}</p></div>
         {stays.length === 0 && <p className="muted">{t('ยังไม่มีรายการให้เลือก')}</p>}
         {stays.map(row => <Counter key={row.code} row={row} quantity={draft[row.code] || 0} adjust={adjust} onView={openPhoto} price={t('{price} / คืน',{price:money(row.price)})}/>)}
       </section>

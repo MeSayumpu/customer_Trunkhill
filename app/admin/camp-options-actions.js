@@ -37,6 +37,14 @@ export async function saveGuestRate(data){ return inPlace(async () => {
   if(!Array.isArray(lines)||lines.length>guestRateLinesMax||lines.some(row=>typeof row?.th!=='string'||typeof row?.en!=='string'||!row.th.trim()||row.th.length>guestRateLineMax||row.en.length>guestRateLineMax))redirect('/admin?section=settings&group=rates&error=invalid')
   await save('guestRate',normalizeGuestRate({auto:data.get('auto')==='on',lines}));revalidatePath('/');redirect('/admin?section=settings&group=rates&saved=settings')
 })}
+// Admin's own lines for the "ค่าห้องพัก" box of a Trunkbox room's guest picker, and whether the system's lines stay.
+export async function saveRoomRate(data){ return inPlace(async () => {
+  await guard()
+  let lines
+  try{lines=JSON.parse(String(data.get('lines')||'[]'))}catch{lines=null}
+  if(!Array.isArray(lines)||lines.length>guestRateLinesMax||lines.some(row=>typeof row?.th!=='string'||typeof row?.en!=='string'||!row.th.trim()||row.th.length>guestRateLineMax||row.en.length>guestRateLineMax))redirect('/admin?section=rooms&error=invalid')
+  await save('roomRate',normalizeGuestRate({auto:data.get('auto')==='on',lines}));revalidatePath('/');redirect('/admin?section=rooms&saved=settings')
+})}
 // Description under the reschedule terms on the customer's booking lookup page; blank Thai text = the built-in wording.
 export async function saveRescheduleNote(data){ return inPlace(async () => {
   await guard()

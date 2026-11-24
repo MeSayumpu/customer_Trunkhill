@@ -87,6 +87,9 @@ export default function CampPage({ review: initialReview = false, amendment = nu
   // Red days of the date picker (closed / whole camp), read when the page opens and each time the picker opens.
   const [blocked,setBlocked] = useState(null)
   const [closedNotice,setClosedNotice] = useState('')
+  // The admin's welcome text and its on/off switches, kept apart from the catalog: refused dates (a closed day) leave
+  // no catalog but still send these. null = not known yet, and nothing is shown until it is.
+  const [welcome,setWelcome] = useState(null)
   async function loadBlocked() {
     try {
       const data = await read('/api/camp?blocked=1')
@@ -127,6 +130,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
         : await read('/api/camp?' + new URLSearchParams({arrival:start,departure:end}), null, controller.signal)
       if (controller.signal.aborted) return
       setCatalog(data)
+      setWelcome(data.settings)
       setChecked({arrival:start,departure:end})
       setCounts(previous => amendment && keepSelection ? previous : keepSelection ? Object.fromEntries(data.inventory
         .filter(row => previous[row.code] && Number(row.available) > 0)
@@ -136,6 +140,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
     } catch (error) {
       if (!controller.signal.aborted) {
         setChecked(null)
+        if (error.welcome) setWelcome(error.welcome)
         // A closed period shows as the faint note over the camp map, not as an error box.
         if (error.reason === 'closed') setClosedNotice(error.message)
         else setAvailabilityError(error.message)
@@ -597,8 +602,8 @@ export default function CampPage({ review: initialReview = false, amendment = nu
 
   // English visitors get the admin's English text; when it is empty, the built-in translation of the Thai text.
   const welcomeText = (thai,english,fallback) => lang === 'en' && english?.trim() ? english : t(thai ?? fallback)
-  const welcomeTitle = catalog?.settings.welcome_title_enabled !== 0 && welcomeText(catalog?.settings.welcome_title,catalog?.settings.welcome_title_en,'เลือกวันพัก แล้วเลือกมุมโปรดของคุณ')
-  const welcomeSubtitle = catalog?.settings.welcome_subtitle_enabled !== 0 && welcomeText(catalog?.settings.welcome_subtitle,catalog?.settings.welcome_subtitle_en,'วันเข้าพัก · จำนวนคน · ล็อกหรือห้องพัก')
+  const welcomeTitle = !!welcome && welcome.welcome_title_enabled !== 0 && welcomeText(welcome.welcome_title,welcome.welcome_title_en,'เลือกวันพัก แล้วเลือกมุมโปรดของคุณ')
+  const welcomeSubtitle = !!welcome && welcome.welcome_subtitle_enabled !== 0 && welcomeText(welcome.welcome_subtitle,welcome.welcome_subtitle_en,'วันเข้าพัก · จำนวนคน · ล็อกหรือห้องพัก')
   const mapNote = closedNotice ? msg(closedNotice) : ready && catalog.wholeCampBooked ? t('ช่วงวันที่เลือกมีผู้เหมาลานแล้ว กรุณาเลือกวันใหม่') : ''
   const mapProps = { rows:visible, counts, ready, busy:bookingBusy, onSelect:selectPlot, mapVersion:catalog?.settings.map_version,
     hint:mapNote ? t('เลือกวันอื่นเพื่อดูล็อกว่าง') : '' }
@@ -709,6 +714,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
                 <div>
                   <h2 id="map-panel-title">{t('ผังลาน')}</h2>
                   <p><CustomerIcon name="info"/>{t('จัดพื้นที่ในล็อกได้อิสระ ไม่มีค่าใช้จ่ายเพิ่ม')}</p>
+                  <p><CustomerIcon name="aircon"/>{t('ใช้แอร์ได้ทุกล็อก ค่าไฟ 10 บาท/หน่วย (แจ้งล่วงหน้า)')}</p>
                 </div>
                 <button className="button secondary button-sm" type="button" aria-haspopup="dialog" aria-label={t('ดูรูปแต่ละโซน')} onClick={menuActions.onZoneDetails}>
                   <CustomerIcon name="gallery"/>{t('ดูรูป')}
@@ -755,7 +761,7 @@ export default function CampPage({ review: initialReview = false, amendment = nu
     </dialog>
     <dialog ref={roomGuestDialog} className="dialog booking-picker" aria-labelledby="room-guest-title" onClose={() => setRoomPick(null)}>
       {roomPick && allRows.some(row => row.code === roomPick) && <RoomGuestPicker key={roomPick} room={allRows.find(row => row.code === roomPick)}
-        initial={roomGuests[roomPick]} guestInfo={options.guestTypes}
+        initial={roomGuests[roomPick]} guestInfo={options.guestTypes} roomRate={options.roomRate}
         onConfirm={value => confirmRoomGuests(roomPick,value)} onCancel={() => roomGuestDialog.current.close()}/>}
     </dialog>
     <dialog ref={guestWarningDialog} className="dialog confirm-dialog tone-warning camp-guest-warning" aria-labelledby="camp-guest-warning"

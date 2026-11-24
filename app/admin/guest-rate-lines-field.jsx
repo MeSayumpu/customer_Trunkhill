@@ -7,7 +7,7 @@ const blank = {th:'',en:''}
 
 // Lines the admin writes for the "อัตราค่าเข้าพัก" box of the customer's guest picker: add, edit, remove.
 // Sent as JSON in the hidden field; empty rows are dropped.
-export function GuestRateLinesField({lines:initial}) {
+export function GuestRateLinesField({lines:initial,placeholder='เช่น ผู้สูงอายุมาโดยไม่มีผู้ใหญ่ คิดราคาเท่าผู้ใหญ่'}) {
   const [rows,setRows] = useState(() => initial.length ? initial : [blank])
   const change = (index,field,value) => setRows(current => current.map((row,i) => i === index ? {...row,[field]:value} : row))
   const lines = rows.map(row => ({th:row.th.trim(),en:row.en.trim()})).filter(row => row.th)
@@ -16,7 +16,7 @@ export function GuestRateLinesField({lines:initial}) {
     <div className="tent-tier-list">
       {rows.map((row,index) => <div key={index} className="tent-tier-row guest-rate-line-row">
         <label>คำอธิบาย บรรทัดที่ {index + 1}
-          <input maxLength={guestRateLineMax} value={row.th} placeholder="เช่น ผู้สูงอายุมาโดยไม่มีผู้ใหญ่ คิดราคาเท่าผู้ใหญ่" onChange={event => change(index,'th',event.target.value)}/>
+          <input maxLength={guestRateLineMax} value={row.th} placeholder={placeholder} onChange={event => change(index,'th',event.target.value)}/>
         </label>
         <label>English (เว้นว่างได้)
           <input maxLength={guestRateLineMax} value={row.en} onChange={event => change(index,'en',event.target.value)}/>

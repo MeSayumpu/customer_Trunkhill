@@ -536,7 +536,6 @@
 .customer-ui .pet-kind-pick:has(input:checked) { border-color:#8a5a2b; background:#fbf3ea; }
 .customer-ui .pet-kind-pick:has(input:focus-visible) { outline:2px solid #8a5a2b; outline-offset:2px; }
 .customer-ui .pet-kind-warning { flex-basis:100%; margin:8px 0 0; }
-.customer-ui .room-no-pets { margin:0; color:var(--c-muted,#6b6455); }
 .customer-ui .tent-map-hint { display:flex; align-items:center; gap:8px; color:var(--c-muted); font-size:.86rem; }
 .customer-ui .tent-map-hint .customer-icon { color:var(--c-moss); }
 .customer-ui .tent-map[data-large] .tent-viewport { max-height:calc(100dvh - 220px); }
