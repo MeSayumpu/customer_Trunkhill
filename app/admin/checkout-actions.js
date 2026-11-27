@@ -101,8 +101,7 @@ export async function saveCheckout(id, query, _state, form) { return inPlace(asy
     return null
   })
   if (error) return { error }
+  // The list keeps the status filter and page the admin was on, also after confirming the check-out.
   const filters = checkoutFilters(query)
-  redirect(adminUrl('checkout',finishing
-    ? { ...filters,status:'done',view:id,saved:'checkout' }
-    : { ...filters,...checkoutPosition(query),view:id,saved:'checkoutDraft' }))
+  redirect(adminUrl('checkout',{ ...filters,...checkoutPosition(query),view:id,saved:finishing ? 'checkout' : 'checkoutDraft' }))
 })}
