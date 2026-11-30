@@ -1,0 +1,8 @@
+node_modules/
+img/
+out/
+sheets/
+names.json
+*.txt
+*.png
+package*.json

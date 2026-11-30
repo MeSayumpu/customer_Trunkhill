@@ -1,0 +1,16 @@
+<!doctype html><body style="margin:0;background:#555"><div id="g" style="display:grid;gap:8px;padding:8px"></div>
+<script type="module">
+import * as pdfjs from '/pdfjs/pdf.min.mjs'
+pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs'
+const q = new URLSearchParams(location.search)
+const from = +q.get('from') || 1, n = +q.get('n') || 6, cols = +q.get('cols') || 3, scale = +q.get('scale') || 0.8
+const g = document.getElementById('g'); g.style.gridTemplateColumns = `repeat(${cols},max-content)`
+const pdf = await pdfjs.getDocument('/docs/' + q.get('file')).promise
+window.pages = pdf.numPages
+for (let i = from; i < from + n && i <= pdf.numPages; i++) {
+  const page = await pdf.getPage(i), vp = page.getViewport({ scale })
+  const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; g.appendChild(c)
+  await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise
+}
+window.done = true
+</script></body>
