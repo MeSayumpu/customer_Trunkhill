@@ -494,6 +494,7 @@
 .admin-ui .tent-tier-list { display:grid; gap:8px; }
 .admin-ui .tent-tier-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:end; gap:8px; }
 .admin-ui .tent-tier-add { justify-self:start; }
+.admin-ui .tent-tier-row.with-icon { grid-template-columns:minmax(140px,auto) minmax(0,1fr) minmax(0,1fr) auto; }
 .admin-ui .tent-tier-example { padding:10px 12px; border:1px dashed #b9cdbf; border-radius:10px; background:#fff; font-size:.9rem; }
 .admin-ui .tent-tier-example ul { margin:6px 0; padding-left:18px; }
 .admin-ui .tent-tiers > * { grid-column:1 / -1; }
@@ -524,7 +525,7 @@
 @media (max-width:640px) { .guest-type-fields { grid-template-columns:1fr; } }
 .admin-ui .check-row { display:flex; align-items:flex-start; gap:8px; }
 .admin-ui .check-row input { width:auto; margin-top:4px; }
-@media (max-width:640px) { .admin-ui .guest-rate-line-row { grid-template-columns:1fr auto; } .admin-ui .guest-rate-line-row label { grid-column:1 / -1; } }
+@media (max-width:640px) { .admin-ui .guest-rate-line-row, .admin-ui .tent-tier-row.with-icon { grid-template-columns:1fr auto; } .admin-ui .guest-rate-line-row label { grid-column:1 / -1; } }
 
 /* Reschedule history: only what changed, old value struck through and new value highlighted. */
 .admin-ui .reschedule-changes { display:grid; gap:8px; margin:0; }

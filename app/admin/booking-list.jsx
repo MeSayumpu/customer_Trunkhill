@@ -26,7 +26,7 @@ import { AddonDecision, AddonLines, addonState, BookingAddonList } from './booki
 const thaiDateTime=value=>value?formatDateTime(value):'—'
 // Stay as one line for the phone card: 28/11/2026 – 29/11/2026 · 1 คืน
 const shortDate=formatDate
-const filterStatuses={...statuses,review:'รอตรวจสลิป'}
+const filterStatuses={...statuses,review:'รอตรวจสลิป',walkin:'Walk-in'}
 // Still inside the payment window with no slip: the customer is paying now, not a booking left behind.
 const paying=row=>row.status==='pending'&&row.payment_required&&!row.submitted_at
 function Status({row}) {

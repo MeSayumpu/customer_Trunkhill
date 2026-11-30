@@ -10,11 +10,12 @@ import { AdminIcon } from './admin-icon'
 import { WelcomeSettings } from './welcome-settings'
 import { HeroMediaSettings } from './hero-media-settings'
 import { StaffSettings } from './staff-settings'
+import { MapNotesSettings } from './map-notes-settings'
 
 const groups = [
   ['facilities','ข้อมูลทั่วไปและสิ่งอำนวยความสะดวก','ข้อความจัดรูปแบบ · แนบรูป · พรีวิว'],
   ['contacts','ช่องทางติดต่อและที่ตั้ง','Tel · LINE · Facebook · TikTok · ฯลฯ · แผนที่'],
-  ['welcome','แถบด้านบนและคำโปรย','รูป/วิดีโอพื้นหลัง · ข้อความหัวข้อ · ข้อความรอง'],
+  ['welcome','แถบด้านบนและคำโปรย','รูป/วิดีโอพื้นหลัง · ข้อความหัวข้อ · ข้อความรอง · ข้อความใต้ผังลาน'],
   ['rates','ราคาและปฏิทิน','ราคาลาน · วันเปิด–ปิด · ฤดูกาล'],
   ['payment','การรับเงินและค่าไฟ','QR ค่าจอง · บัญชีธนาคาร · Check-out'],
   ['policy','การเลื่อนการจอง','จำนวนครั้ง · จำนวนวันล่วงหน้า'],
@@ -55,6 +56,6 @@ export function CampSettings({query}) {
     {group === 'staff' && <StaffSettings/>}
     {group === 'facilities' && <FacilitiesSettings/>}
     {group === 'contacts' && <ContactsSettings query={query}/>}
-    {group === 'welcome' && <><HeroMediaSettings/><WelcomeSettings/></>}
+    {group === 'welcome' && <><HeroMediaSettings/><WelcomeSettings/><MapNotesSettings/></>}
   </div>
 }

@@ -28,7 +28,10 @@ export async function dashboardData(filters, current) {
   const joins = 'FROM bookings b LEFT JOIN booking_payments p ON p.booking=b.id'
   const [[closures],[[confirmed]],[[everConfirmed]]] = await Promise.all([
     db.execute("SELECT start_date,end_date,label FROM camp_calendar WHERE kind='closed' AND start_date<=? AND end_date>=?",[to > end ? to : end,from < start ? from : start]),
-    db.execute("SELECT COUNT(*) AS total,COALESCE(SUM(b.tent_discount),0) AS discount FROM bookings b WHERE b.status='confirmed' AND b.arrival BETWEEN ? AND ?",range),
+    // walkins: the confirmed bookings the admin made at the desk (lib/walk-in.js), part of the confirmed count.
+    db.execute(`SELECT COUNT(*) AS total,COALESCE(SUM(b.tent_discount),0) AS discount,
+      COALESCE(SUM(EXISTS (SELECT 1 FROM booking_walkins w WHERE w.booking=b.id)),0) AS walkins
+      FROM bookings b WHERE b.status='confirmed' AND b.arrival BETWEEN ? AND ?`,range),
     db.query("SELECT COUNT(*) AS total FROM bookings WHERE status='confirmed'"),
   ])
   // Nights the camp was closed, as separate date ranges inside the period: usage leaves them out.
@@ -95,7 +98,7 @@ export async function dashboardData(filters, current) {
   // Slips of equipment customers added to their bookings, waiting for the admin (any dates: they need checking now).
   const [[addonReview]] = await db.query("SELECT COUNT(*) AS n FROM booking_addons WHERE status='pending' AND submitted_at IS NOT NULL")
     .catch(error => { if (error?.code === 'ER_NO_SUCH_TABLE') return [[{n:0}]]; throw error })
-  const stats = {total:Number(confirmed.total)+Number(pending[0].total),confirmed:Number(confirmed.total),pending:Number(pending[0].total),discount:confirmed.discount,
+  const stats = {total:Number(confirmed.total)+Number(pending[0].total),confirmed:Number(confirmed.total),walkins:Number(confirmed.walkins),pending:Number(pending[0].total),discount:confirmed.discount,
     addonReview:Number(addonReview.n)}
   const capacity = inventory.filter(i=>i.active).reduce((sum,i)=>sum+Number(i.stock),0)
   const openNights=Math.max(0,stayNights(from,to)+1-merged.reduce((sum,[a,b])=>sum+stayNights(a,b)+1,0))

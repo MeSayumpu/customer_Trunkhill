@@ -60,7 +60,7 @@ export async function Dashboard({query={},manager=false}) {
   return <div className="stack admin-dashboard">
     <section className="dashboard-welcome"><div><span className="eyebrow">TRUNKHILL CAMPFIELD</span><h2>ภาพรวมแคมป์</h2><p>วันนี้ {formatDate(current)} · เวลาไทย</p></div>{filterForm}</section>
     <p className="small muted dashboard-period">สรุปช่วง {formatDate(data.from)} ถึง {formatDate(data.to)} · ไม่ระบุวันที่ = ตั้งแต่เริ่มต้นถึงปัจจุบัน · จำนวนจองและรายได้อ้างอิงวันเช็กอิน ส่วนอัตราเข้าพักอ้างอิงคืนที่พักตามการจอง</p>
-    <dl className="dashboard-metrics"><Metric label="รายการจองในช่วงที่เลือก" value={number.format(data.stats.total)} detail={`ยืนยันแล้ว ${data.stats.confirmed} · รอตรวจสอบ ${data.stats.pending}`} icon="bookings"/>
+    <dl className="dashboard-metrics"><Metric label="รายการจองในช่วงที่เลือก" value={number.format(data.stats.total)} detail={`ยืนยันแล้ว ${data.stats.confirmed} (Walk-in ${data.stats.walkins}) · รอตรวจสอบ ${data.stats.pending}`} icon="bookings"/>
       <Metric label="อัตราเข้าพัก" value={number.format(data.occupancy)+'%'} detail={`${number.format(data.used)} / ${number.format(data.capacity*data.openNights)} หน่วย-คืน`} icon="plots"/>
       <Metric label="เช็กอินวันนี้" value={number.format(data.today.arrivals)} detail={`${number.format(data.today.guests)} คน · รายการยืนยันแล้ว`} icon="rooms"/>
       <Metric label="ต้อง Check-out วันนี้" value={number.format(data.today.departures)} detail="ถึงกำหนดออกและยังไม่ปิดรายการ" icon="checkout"/>

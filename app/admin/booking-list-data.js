@@ -13,7 +13,8 @@ const orders = { newest:'b.created_at DESC,b.id DESC', oldest:'b.created_at ASC,
 // The list opens on the slips waiting to be checked. "ทุกสถานะ" is status=all (an empty value is dropped from links by
 // adminUrl). A link that already narrows the list another way (a booking, a search, dates) shows every status, so the
 // booking it points at is not hidden by that default.
-const statusKeys=['pending','review','confirmed','cancelled','all']
+// walkin: bookings the admin made at the desk (lib/walk-in.js), whatever their status.
+const statusKeys=['pending','review','confirmed','cancelled','walkin','all']
 const narrowing=['q','view','from','to','madeFrom','madeTo','kind']
 const bangkokToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok'}).format(new Date())
 // The search form sends the check-in dates every time, often empty or still the default range: only dates the admin
@@ -26,7 +27,8 @@ export function bookingFilters(query) {
   const status=statusKeys.includes(query.status) ? query.status : narrowing.some(key=>query[key]!==undefined) ? 'all' : 'review'
   const pending=['pending','review'].includes(status)
   const today=bangkokToday()
-  const defaults=query.from===undefined&&query.to===undefined&&!pending
+  // Walk-ins are mostly today or already past, so they open with no check-in range (one can still be picked).
+  const defaults=query.from===undefined&&query.to===undefined&&!pending&&status!=='walkin'
   const from=pending?'':isCalendarDate(query.from)?query.from:defaults?today:'', to=pending?'':isCalendarDate(query.to)?query.to:defaults?addMonths(today,3):''
   return {
     q:typeof query.q === 'string' ? query.q.trim().slice(0,120) : '',
@@ -59,6 +61,7 @@ function scope(filters,withPayment=false) {
     found.push(escaped,escaped,/^\+?\d+$/.test(phone) ? phone+'%' : escaped,escaped)
   }
   if(status==='confirmed') clauses.push("b.status='confirmed'")
+  else if(status==='walkin') clauses.push('EXISTS (SELECT 1 FROM booking_walkins w WHERE w.booking=b.id)')
   else if(status==='cancelled') {clauses.push(`b.status IN ('cancelled','pending') AND (${effectiveStatus})='cancelled'`);withPayment=true}
   // Slips to check: a booking's own slip, or the slip of equipment added to it later (lib/booking-addons.js).
   else if(status==='review') {clauses.push(`((b.status='pending' AND (${effectiveStatus})='pending' AND p.submitted_at IS NOT NULL) OR ${addonReview})`);withPayment=true}

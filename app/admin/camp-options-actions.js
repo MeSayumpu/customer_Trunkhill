@@ -10,6 +10,7 @@ import {facilityCategories,heroCategory,heroMedia} from '../../lib/camp-options'
 import {guestRateLineMax,guestRateLinesMax,guestTypeKeys,guestTypeTextMax,normalizeGuestRate} from '../../lib/guest-types'
 import {contactChannels,parseCoordinates,validContact,validLink,isGoogleMapsLink} from '../../lib/camp-contacts'
 import {trunkboxTextMax} from '../../lib/trunkbox-text'
+import {mapNoteIcons,mapNoteLineMax,mapNoteLinesMax,normalizeMapNotes} from '../../lib/map-notes'
 import {claimUpload,ensureStorage,lockStorage,storageId,StorageError} from '../../lib/storage'
 async function guard(){if(!await isAdmin())redirect('/admin')}
 async function save(key,value){await database().execute('INSERT INTO camp_options(option_key,value_json) VALUES (?,?) ON DUPLICATE KEY UPDATE value_json=VALUES(value_json)',[key,JSON.stringify(value)])}
@@ -44,6 +45,15 @@ export async function saveRoomRate(data){ return inPlace(async () => {
   try{lines=JSON.parse(String(data.get('lines')||'[]'))}catch{lines=null}
   if(!Array.isArray(lines)||lines.length>guestRateLinesMax||lines.some(row=>typeof row?.th!=='string'||typeof row?.en!=='string'||!row.th.trim()||row.th.length>guestRateLineMax||row.en.length>guestRateLineMax))redirect('/admin?section=rooms&error=invalid')
   await save('roomRate',normalizeGuestRate({auto:data.get('auto')==='on',lines}));revalidatePath('/');redirect('/admin?section=rooms&saved=settings')
+})}
+// Lines under the "ผังลาน" heading of the booking page, each with an icon; none at all is allowed (nothing shows).
+export async function saveMapNotes(data){ return inPlace(async () => {
+  await guard()
+  let lines
+  try{lines=JSON.parse(String(data.get('lines')||'[]'))}catch{lines=null}
+  const icons=mapNoteIcons.map(([key])=>key)
+  if(!Array.isArray(lines)||lines.length>mapNoteLinesMax||lines.some(row=>!icons.includes(row?.icon)||typeof row?.th!=='string'||typeof row?.en!=='string'||!row.th.trim()||row.th.length>mapNoteLineMax||row.en.length>mapNoteLineMax))redirect('/admin?section=settings&group=welcome&error=invalid')
+  await save('mapNotes',normalizeMapNotes(lines));revalidatePath('/');redirect('/admin?section=settings&group=welcome&saved=settings')
 })}
 // Description under the reschedule terms on the customer's booking lookup page; blank Thai text = the built-in wording.
 export async function saveRescheduleNote(data){ return inPlace(async () => {

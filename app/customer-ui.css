@@ -372,7 +372,7 @@
   border-radius:var(--radius); background:rgba(246,242,233,.45); pointer-events:none; text-align:center;
 }
 .customer-ui .map-blocked-note span {
-  max-width:30ch; padding:10px 16px; border-radius:14px; background:rgba(255,255,255,.55);
+  max-width:36ch; padding:10px 16px; border-radius:14px; background:rgba(255,255,255,.55);
   color:rgba(120,32,25,.78); font-size:clamp(1rem,2.6vw,1.35rem); font-weight:700; line-height:1.45;
   text-shadow:0 1px 0 rgba(255,255,255,.7);
 }

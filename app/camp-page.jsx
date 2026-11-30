@@ -2,7 +2,7 @@
 
 import { CustomerIcon } from './customer-icon'
 
-import { useEffect, useRef, useState, useTransition } from 'react'
+import { Fragment, useEffect, useRef, useState, useTransition } from 'react'
 import Link, { PendingScreen } from './pending-ui'
 import { useRouter } from 'next/navigation'
 import {useCampOptions} from './use-camp-options'
@@ -31,6 +31,7 @@ import { ContactList } from './camp-contacts'
 import { locationLinks } from '../lib/camp-contacts'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { zoneFeatureIcon } from '../lib/zone-features'
+import { mapNoteDefaults } from '../lib/map-notes'
 
 
 const thaiDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok' })
@@ -604,9 +605,14 @@ export default function CampPage({ review: initialReview = false, amendment = nu
   const welcomeText = (thai,english,fallback) => lang === 'en' && english?.trim() ? english : t(thai ?? fallback)
   const welcomeTitle = !!welcome && welcome.welcome_title_enabled !== 0 && welcomeText(welcome.welcome_title,welcome.welcome_title_en,'เลือกวันพัก แล้วเลือกมุมโปรดของคุณ')
   const welcomeSubtitle = !!welcome && welcome.welcome_subtitle_enabled !== 0 && welcomeText(welcome.welcome_subtitle,welcome.welcome_subtitle_en,'วันเข้าพัก · จำนวนคน · ล็อกหรือห้องพัก')
-  const mapNote = closedNotice ? msg(closedNotice) : ready && catalog.wholeCampBooked ? t('ช่วงวันที่เลือกมีผู้เหมาลานแล้ว กรุณาเลือกวันใหม่') : ''
+  // Lines of the note over the map. A closed period reads on three lines: the closing, its dates, then "choose again".
+  // The server words it in the page's language (lib/camp.js, lib/i18n-en.js).
+  const closedLines = closedNotice.match(/^(แคมป์ปิดให้บริการชั่วคราววันที่) (.+) (กรุณาเลือกวันที่เข้าพักใหม่)$/)
+    ?? closedNotice.match(/^(The camp is temporarily closed on) (.+)\. (Please choose new dates\.)$/)
+  const mapNote = closedNotice ? (closedLines ? closedLines.slice(1) : [msg(closedNotice)])
+    : ready && catalog.wholeCampBooked ? [t('ช่วงวันที่เลือกมีผู้เหมาลานแล้ว กรุณาเลือกวันใหม่')] : []
   const mapProps = { rows:visible, counts, ready, busy:bookingBusy, onSelect:selectPlot, mapVersion:catalog?.settings.map_version,
-    hint:mapNote ? t('เลือกวันอื่นเพื่อดูล็อกว่าง') : '' }
+    hint:mapNote.length ? t('เลือกวันอื่นเพื่อดูล็อกว่าง') : '' }
   // The map also shows the Trunkbox rooms the admin has drawn on it. A room counts as picked once its guests are set
   // (as on the Trunkbox tab) or when it is rented together with a plot.
   const mapRows = allRows.filter(row => row.kind === 'plot' || (!wholeCamp && row.kind === 'room'))
@@ -713,8 +719,9 @@ export default function CampPage({ review: initialReview = false, amendment = nu
               <header className="map-panel-head">
                 <div>
                   <h2 id="map-panel-title">{t('ผังลาน')}</h2>
-                  <p><CustomerIcon name="info"/>{t('จัดพื้นที่ในล็อกได้อิสระ ไม่มีค่าใช้จ่ายเพิ่ม')}</p>
-                  <p><CustomerIcon name="aircon"/>{t('ใช้แอร์ได้ทุกล็อก ค่าไฟ 10 บาท/หน่วย (แจ้งล่วงหน้า)')}</p>
+                  {/* Written by the admin (camp option "mapNotes"); the built-in lines only if the options could not load. */}
+                  {(options.mapNotes ?? (options.error ? mapNoteDefaults : [])).map((line,index) =>
+                    <p key={index}><CustomerIcon name={line.icon}/>{lang === 'en' && line.en ? line.en : t(line.th)}</p>)}
                 </div>
                 <button className="button secondary button-sm" type="button" aria-haspopup="dialog" aria-label={t('ดูรูปแต่ละโซน')} onClick={menuActions.onZoneDetails}>
                   <CustomerIcon name="gallery"/>{t('ดูรูป')}
@@ -722,7 +729,8 @@ export default function CampPage({ review: initialReview = false, amendment = nu
               </header>
               <div className="map-panel-body" aria-busy={loading || undefined}>
                 {/* Closed, or booked as a whole camp: said faintly across the map, which shows nothing free. */}
-                {!loading && mapNote && <p className="map-blocked-note" role="status"><span>{mapNote}</span></p>}
+                {!loading && mapNote.length > 0 && <p className="map-blocked-note" role="status"><span>
+                  {mapNote.map((line,index) => <Fragment key={index}>{index > 0 && <br/>}{line}</Fragment>)}</span></p>}
                 {hasMap ? <TentMap {...mapProps} rows={mapRows} counts={mapCounts} onExpand={() => setMapOpen(true)}/>
                   : !ready ? <p className="empty">{t('เลือกวันเข้าพักเพื่อดูรายการว่าง')}</p>
                   : visible.length ? <TentList {...mapProps}/>
