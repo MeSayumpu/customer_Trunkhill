@@ -27,6 +27,8 @@ import { PlotMove } from './plot-move'
 import { WalkInForm } from './walk-in'
 import { createWalkInBooking } from './walkin-actions'
 import { walkInPayments } from '../../lib/walk-in'
+import { bookingChanges } from '../../lib/booking-changes'
+import { ChangeNote } from './booking-change-note'
 
 const shortDate = formatDate
 const thaiDateTime = formatDateTime
@@ -93,7 +95,8 @@ export async function CheckinList({query}) {
   const date = today()
   const [rows, detail] = await Promise.all([checkinRows(filters,position),checkinDetail(query.view)])
   const page = rows.slice(0,checkinPageSize)
-  const summaries = await checkoutSummaries(page)
+  // Dates or locks the customer changed themselves: the desk sees it on the arrival day.
+  const [summaries, changes] = await Promise.all([checkoutSummaries(page),bookingChanges(page.map(row => row.id))])
   const more = rows.length > checkinPageSize
   if (position.before) page.reverse()
   const previous = position.before ? more : Boolean(position.after)
@@ -129,7 +132,8 @@ export async function CheckinList({query}) {
             <td data-label="วันที่" className="admin-booking-date co-date"><span className="co-date-wide"><strong>{formatDate(row.arrival)}</strong><br/><small>ออก {formatDate(row.departure)}</small></span>
               <span className="co-stay">เข้า <strong>{shortDate(row.arrival)}</strong> · ออก {shortDate(row.departure)} · {nights} คืน</span></td>
             <td data-label="ล็อก / ห้อง" className="co-lodging">{lodging.join(', ') || '—'}
-              {row.pets > 0 && <> <PetCount pets={row.pets} kinds={row.pet_kinds}/></>}</td>
+              {row.pets > 0 && <> <PetCount pets={row.pets} kinds={row.pet_kinds}/></>}
+              <ChangeNote change={changes.get(row.id)} when={false}/></td>
             <td data-label="อุปกรณ์" className={'co-rentals' + (rentals.length ? '' : ' co-empty')}>{rentals.length > 0 ? <ul title={rentals.join('\n')}>
               {rentals.slice(0,rentalsShown).map((item,index) => <li key={index}>{item}</li>)}
               {rentals.length > rentalsShown && <li className="co-more">และอีก {rentals.length - rentalsShown} รายการ</li>}</ul> : '—'}</td>

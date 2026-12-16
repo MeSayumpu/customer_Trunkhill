@@ -68,6 +68,9 @@ export async function Dashboard({query={},manager=false}) {
     {/* Customers who added equipment to a booking and sent the slip: easy to miss, since the booking itself is confirmed. */}
     {data.stats.addonReview>0&&<p className="notice dashboard-addon-review"><AdminIcon name="gear"/> มีสลิปเพิ่มอุปกรณ์รอตรวจ {number.format(data.stats.addonReview)} รายการ
       <Link className="text-button" href={adminUrl('bookings',{status:'review'})}>ไปตรวจสลิป →</Link></p>}
+    {/* Customers move dates and locks themselves without the admin (lib/booking-amendments.js): the last week's are shown here. */}
+    {data.stats.changed>0&&<p className="notice dashboard-addon-review"><AdminIcon name="move"/> ลูกค้าเลื่อนวัน / เปลี่ยนล็อกเอง {number.format(data.stats.changed)} รายการใน 7 วันล่าสุด
+      <Link className="text-button" href={adminUrl('bookings',{status:'changed'})}>ดูรายการ →</Link></p>}
     <div className="dashboard-layout"><div className="stack dashboard-primary">
       <DashboardCalendar inventory={data.inventory} rows={data.calendar} closures={data.closures} filters={filters} current={current}/>
       <section className="panel stack"><div className="dashboard-section-head"><h2><AdminIcon name="bookings"/> การจองล่าสุด</h2><Link className="text-button" href={adminUrl('bookings',{from:data.from,to:data.to})}>ดูทั้งหมด →</Link></div>

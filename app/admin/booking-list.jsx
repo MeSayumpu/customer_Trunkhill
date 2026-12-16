@@ -9,6 +9,8 @@ import { BookingStatusActions } from './booking-status-actions'
 import { AdminDialog } from './admin-dialog'
 import { bookingItems, bookingLodgingGuests, BookingItemsTable } from './booking-items'
 import { RescheduleHistory } from '../booking/reschedule-history'
+import { bookingChanges } from '../../lib/booking-changes'
+import { ChangeNote } from './booking-change-note'
 import { bookingFilters, datesPicked, bookingStats, bookingRows, bookingExpansion, bookingSorts } from './booking-list-data'
 import { BookingFilters, BookingPageSize } from './booking-controls'
 import { AdminIcon } from './admin-icon'
@@ -26,7 +28,7 @@ import { AddonDecision, AddonLines, addonState, BookingAddonList } from './booki
 const thaiDateTime=value=>value?formatDateTime(value):'—'
 // Stay as one line for the phone card: 28/11/2026 – 29/11/2026 · 1 คืน
 const shortDate=formatDate
-const filterStatuses={...statuses,review:'รอตรวจสลิป',walkin:'Walk-in'}
+const filterStatuses={...statuses,review:'รอตรวจสลิป',walkin:'Walk-in',changed:'ลูกค้าเปลี่ยนแปลง'}
 // Still inside the payment window with no slip: the customer is paying now, not a booking left behind.
 const paying=row=>row.status==='pending'&&row.payment_required&&!row.submitted_at
 function Status({row}) {
@@ -48,7 +50,7 @@ export async function BookingList({query}) {
   const all=query.expand==='all'
   const expanded=rows.filter(row=>all||row.id===query.expand)
   const detail=rows.find(row=>row.id===query.view)
-  const expansions=await bookingExpansion([...new Set([...expanded.map(row=>row.id),...(detail?[detail.id]:[])])])
+  const [expansions,changes]=await Promise.all([bookingExpansion([...new Set([...expanded.map(row=>row.id),...(detail?[detail.id]:[])])]),bookingChanges(rows.map(row=>row.id))])
   const [items,[[rejection]],addons,[[checkin]]]=await Promise.all([
     detail?bookingItems(detail.id):[],
     detail?database().execute('SELECT 1 FROM duplicate_slip_events WHERE booking=? LIMIT 1',[detail.id]):[[]],
@@ -83,7 +85,7 @@ export async function BookingList({query}) {
               aria-expanded={open} aria-label={(open?'ย่อ ':'ขยาย ')+row.id}>{open?'⌄':'›'}</Link><div><code>{row.reference||row.id}</code><small className={row.changes_used?'booking-moved':''}>เปลี่ยนแปลง {row.changes_used}/{policy.reschedule_limit} ครั้ง</small></div></div></td>
             <td data-label="ผู้จอง" className="bk-guest"><strong>{row.guest}</strong><br/><small className="bk-phone">{row.phone==='-'?'':row.phone}</small><br/>{/* When the slip came in (the transfer), or when the booking was made if no slip has been sent yet. */}<span className="booking-made-at">{row.submitted_at?'โอนเงิน':'จอง'}<strong>{thaiDateTime(row.submitted_at||row.created_at)}</strong></span></td>
             <td data-label="เช็กอิน" className="admin-booking-date bk-in"><span className="bk-date">{formatDate(row.arrival)}</span><span className="bk-stay">{shortDate(row.arrival)} – {shortDate(row.departure)}<small className="bk-nights">{nights} คืน</small></span></td><td data-label="เช็กเอาต์" className="admin-booking-date bk-out">{formatDate(row.departure)}</td>
-            <td data-label="รายการ" className="bk-items"><div className="admin-item-badges">{Number(row.lodging_count)>0&&<span className="lodging">ลาน / ห้อง ({row.lodging_count})</span>}{row.pets>0&&<span className="pets" title={'สัตว์เลี้ยง '+row.pets+' ตัว'+petKindsText(row.pet_kinds)}><PetIcons value={row.pet_kinds||''}/> {row.pets}</span>}{row.walkin_pay&&<span className="walk-in" title={'Walk-in · '+walkInPayments[row.walkin_pay]}>Walk-in</span>}{row.item_count-row.lodging_count>0&&<span className="rental">อุปกรณ์ ({row.item_count-row.lodging_count})</span>}{row.addon_review>0?<span className="rental addon-review">อุปกรณ์เพิ่ม รอตรวจสลิป</span>:row.addon_count>0&&<span className="rental addon-added">เพิ่มอุปกรณ์ภายหลัง</span>}</div>{row.admin_note&&<p className="booking-note-line" title={row.admin_note}><AdminIcon name="note"/>{row.admin_note}</p>}</td>
+            <td data-label="รายการ" className="bk-items"><div className="admin-item-badges">{Number(row.lodging_count)>0&&<span className="lodging">ลาน / ห้อง ({row.lodging_count})</span>}{row.pets>0&&<span className="pets" title={'สัตว์เลี้ยง '+row.pets+' ตัว'+petKindsText(row.pet_kinds)}><PetIcons value={row.pet_kinds||''}/> {row.pets}</span>}{row.walkin_pay&&<span className="walk-in" title={'Walk-in · '+walkInPayments[row.walkin_pay]}>Walk-in</span>}{row.item_count-row.lodging_count>0&&<span className="rental">อุปกรณ์ ({row.item_count-row.lodging_count})</span>}{row.addon_review>0?<span className="rental addon-review">อุปกรณ์เพิ่ม รอตรวจสลิป</span>:row.addon_count>0&&<span className="rental addon-added">เพิ่มอุปกรณ์ภายหลัง</span>}</div><ChangeNote change={changes.get(row.id)}/>{row.admin_note&&<p className="booking-note-line" title={row.admin_note}><AdminIcon name="note"/>{row.admin_note}</p>}</td>
             <td data-label="ยอดรวม" className="admin-amount bk-total"><strong>{money(row.total)}</strong></td><td data-label="สถานะ" className="bk-status"><Status row={row}/></td>
             <td data-label="จัดการ" className="bk-actions"><div className="actions admin-row-actions"><Link className="button secondary" href={adminUrl('bookings',{...current,expand:query.expand,view:row.id})} scroll={false}>ดูรายละเอียด</Link><StatusActions row={row} filters={filters} page={page}/></div></td>
           </tr>{open&&<tr className="admin-expanded-row"><td colSpan={8}><div className="booking-expanded-grid">

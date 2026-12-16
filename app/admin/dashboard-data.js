@@ -3,6 +3,7 @@ import { purgeUnpaidBookings } from '../../lib/booking-cleanup'
 import { effectiveStatus } from '../../lib/payment-rules'
 import { isCalendarDate, shiftDate, stayNights } from '../../lib/booking-dates'
 import { wholeCampCode } from '../../lib/whole-camp'
+import { recentChangeCount } from '../../lib/booking-changes'
 
 export function dashboardFilters(query, current) {
   const from = isCalendarDate(query.from) ? query.from : ''
@@ -99,7 +100,7 @@ export async function dashboardData(filters, current) {
   const [[addonReview]] = await db.query("SELECT COUNT(*) AS n FROM booking_addons WHERE status='pending' AND submitted_at IS NOT NULL")
     .catch(error => { if (error?.code === 'ER_NO_SUCH_TABLE') return [[{n:0}]]; throw error })
   const stats = {total:Number(confirmed.total)+Number(pending[0].total),confirmed:Number(confirmed.total),walkins:Number(confirmed.walkins),pending:Number(pending[0].total),discount:confirmed.discount,
-    addonReview:Number(addonReview.n)}
+    addonReview:Number(addonReview.n),changed:await recentChangeCount(7)}
   const capacity = inventory.filter(i=>i.active).reduce((sum,i)=>sum+Number(i.stock),0)
   const openNights=Math.max(0,stayNights(from,to)+1-merged.reduce((sum,[a,b])=>sum+stayNights(a,b)+1,0))
   const used=usage.filter(i=>i.kind!=='gear').reduce((sum,i)=>sum+Number(i.used),0)

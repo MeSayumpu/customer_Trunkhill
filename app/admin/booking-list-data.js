@@ -8,13 +8,15 @@ import { isCalendarDate } from '../../lib/booking-dates'
 import { lodgingLine } from './booking-items'
 import { itemOrder } from '../../lib/rentals'
 
-export const bookingSorts = { newest:'ล่าสุด', oldest:'เก่าสุด', arrival:'วันเช็กอินใกล้สุด', total:'ยอดรวมมากที่สุด' }
-const orders = { newest:'b.created_at DESC,b.id DESC', oldest:'b.created_at ASC,b.id ASC', arrival:'b.arrival ASC,b.id ASC', total:'b.total DESC,b.id DESC' }
+export const bookingSorts = { newest:'ล่าสุด', oldest:'เก่าสุด', arrival:'วันเช็กอินใกล้สุด', total:'ยอดรวมมากที่สุด', changed:'ลูกค้าเปลี่ยนล่าสุด' }
+const orders = { newest:'b.created_at DESC,b.id DESC', oldest:'b.created_at ASC,b.id ASC', arrival:'b.arrival ASC,b.id ASC', total:'b.total DESC,b.id DESC',
+  changed:'(SELECT MAX(h.created_at) FROM booking_reschedule_history h WHERE h.booking=b.id) DESC,b.id DESC' }
 // The list opens on the slips waiting to be checked. "ทุกสถานะ" is status=all (an empty value is dropped from links by
 // adminUrl). A link that already narrows the list another way (a booking, a search, dates) shows every status, so the
 // booking it points at is not hidden by that default.
 // walkin: bookings the admin made at the desk (lib/walk-in.js), whatever their status.
-const statusKeys=['pending','review','confirmed','cancelled','walkin','all']
+// changed: bookings the customer moved to other dates or locks themselves (lib/booking-changes.js), newest change first.
+const statusKeys=['pending','review','confirmed','cancelled','walkin','changed','all']
 const narrowing=['q','view','from','to','madeFrom','madeTo','kind']
 const bangkokToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok'}).format(new Date())
 // The search form sends the check-in dates every time, often empty or still the default range: only dates the admin
@@ -27,8 +29,9 @@ export function bookingFilters(query) {
   const status=statusKeys.includes(query.status) ? query.status : narrowing.some(key=>query[key]!==undefined) ? 'all' : 'review'
   const pending=['pending','review'].includes(status)
   const today=bangkokToday()
-  // Walk-ins are mostly today or already past, so they open with no check-in range (one can still be picked).
-  const defaults=query.from===undefined&&query.to===undefined&&!pending&&status!=='walkin'
+  // Walk-ins are mostly today or already past, and changes are wanted whatever the dates, so these open with no
+  // check-in range (one can still be picked).
+  const defaults=query.from===undefined&&query.to===undefined&&!pending&&status!=='walkin'&&status!=='changed'
   const from=pending?'':isCalendarDate(query.from)?query.from:defaults?today:'', to=pending?'':isCalendarDate(query.to)?query.to:defaults?addMonths(today,3):''
   return {
     q:typeof query.q === 'string' ? query.q.trim().slice(0,120) : '',
@@ -37,7 +40,7 @@ export function bookingFilters(query) {
     // Day the booking was made (= when the customer was shown the QR to transfer), in Thai time.
     madeFrom:isCalendarDate(query.madeFrom)?query.madeFrom:'', madeTo:isCalendarDate(query.madeTo)?query.madeTo:'',
     kind:['lodging','rental'].includes(query.kind) ? query.kind : '',
-    sort:Object.hasOwn(orders,query.sort) ? query.sort : 'newest',
+    sort:Object.hasOwn(orders,query.sort) ? query.sort : status==='changed' ? 'changed' : 'newest',
     size:[10,20,50,100].includes(Number(query.size)) ? Number(query.size) : 20,
   }
 }
@@ -62,6 +65,7 @@ function scope(filters,withPayment=false) {
   }
   if(status==='confirmed') clauses.push("b.status='confirmed'")
   else if(status==='walkin') clauses.push('EXISTS (SELECT 1 FROM booking_walkins w WHERE w.booking=b.id)')
+  else if(status==='changed') clauses.push('EXISTS (SELECT 1 FROM booking_reschedule_history h WHERE h.booking=b.id)')
   else if(status==='cancelled') {clauses.push(`b.status IN ('cancelled','pending') AND (${effectiveStatus})='cancelled'`);withPayment=true}
   // Slips to check: a booking's own slip, or the slip of equipment added to it later (lib/booking-addons.js).
   else if(status==='review') {clauses.push(`((b.status='pending' AND (${effectiveStatus})='pending' AND p.submitted_at IS NOT NULL) OR ${addonReview})`);withPayment=true}

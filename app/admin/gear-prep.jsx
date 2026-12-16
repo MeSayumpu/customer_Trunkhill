@@ -6,6 +6,7 @@ import { AdminIcon } from './admin-icon'
 import { DateField } from './date-field'
 import { adminUrl } from './navigation'
 import { gearPrepData, gearPrepFilters } from './gear-prep-data'
+import { ChangeNote } from './booking-change-note'
 
 const number = new Intl.NumberFormat('th-TH')
 
@@ -59,7 +60,7 @@ export async function GearPrep({query={}}) {
         <tbody>{data.bookings.map(row => <tr key={row.id}>
           <td data-label="ผู้จอง"><strong>{row.guest}</strong>{row.walkin && <span className="walk-in-badge"> Walk-in</span>}<br/>
             <small>{row.phone === '-' ? '' : row.phone}</small>{row.reference && <><br/><small className="muted">{row.reference}</small></>}<br/><small className="muted">{number.format(row.guests)} คน</small></td>
-          <td data-label="ล็อก / ห้อง">{row.lodging.join(', ') || 'เช่าอุปกรณ์อย่างเดียว'}</td>
+          <td data-label="ล็อก / ห้อง">{row.lodging.join(', ') || 'เช่าอุปกรณ์อย่างเดียว'}<ChangeNote change={row.change} when={false}/></td>
           <td data-label="อุปกรณ์ที่ต้องเตรียม"><ul className="gear-prep-groups">{row.groups.map((group,index) => <li key={index}>
             {(group.host || row.groups.length > 1) && <strong>{group.host || 'ไม่ระบุล็อก'}: </strong>}{group.items.map(item => item.name + ' × ' + item.quantity).join(', ')}</li>)}</ul></td>
           <td data-label="คืน">{stayNights(row.arrival,row.departure)}</td>

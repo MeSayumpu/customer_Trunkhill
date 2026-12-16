@@ -5,6 +5,7 @@ import { effectiveStatus } from '../../lib/payment-rules'
 import { isCalendarDate } from '../../lib/booking-dates'
 import { itemOrder } from '../../lib/rentals'
 import { lodgingLine } from './booking-items'
+import { bookingChanges } from '../../lib/booking-changes'
 
 // The day the report is for: today unless the admin picked another (tomorrow, to get ready the evening before).
 export function gearPrepFilters(query, current) {
@@ -79,6 +80,9 @@ export async function gearPrepData({day}) {
     booking.pieces = own.filter(line => !line.lodging).reduce((n,line) => n + Number(line.quantity),0)
   }
   const items = [...totals.values()]
+  // Dates or locks the customer changed themselves, so the gear goes to the lock they have now.
+  const changes = await bookingChanges(ids)
+  for (const booking of byBooking.values()) booking.change = changes.get(booking.id) ?? null
   return {
     day, bookings:[...byBooking.values()], items,
     arrivals:Number(arrivals.n), waiting:Number(waiting.n),

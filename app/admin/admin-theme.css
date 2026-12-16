@@ -895,3 +895,9 @@
 .admin-ui .gear-prep-totals td:first-child,.admin-ui .gear-prep-bookings td:first-child { min-width:150px; }
 .admin-ui .gear-prep-bookings td:nth-child(3) { min-width:220px; }
 .admin-ui .gear-prep-groups { margin:0; padding:0; list-style:none; display:grid; gap:4px; }
+
+/* Dates or locks the customer changed themselves (booking-change-note.jsx). */
+.admin-ui .booking-change-note { display:flex; gap:6px; align-items:flex-start; flex-basis:100%; width:100%; margin-top:6px; padding:5px 8px; border-radius:8px;
+  background:#fff4dc; color:#7a4b00; font-size:12px; line-height:1.45; text-align:left; }
+.admin-ui .booking-change-note .admin-icon { margin-top:2px; flex:none; }
+.admin-ui .booking-change-when { color:#9a7a3d; white-space:nowrap; }
