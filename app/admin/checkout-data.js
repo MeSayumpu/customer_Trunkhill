@@ -6,11 +6,13 @@ import { itemOrder } from '../../lib/rentals'
 import { wholeCampCode } from '../../lib/whole-camp'
 import { addonCheckoutAmount } from '../../lib/addon-store'
 import { walkInDue } from '../../lib/walk-in'
+import { today } from '../../lib/camp'
 
 export const checkoutPageSize = 30
 export const checkoutStatuses = { open:'ยังไม่ Check-out', done:'Check-out แล้ว', all:'ทุกสถานะ' }
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
-const cursorPattern = /^\d{4}-\d{2}-\d{2}\|[A-F0-9]{20}$/
+// A page cursor is the last row's sort key: departure|id, or for the open list group|lock|departure|id (see checkoutRows).
+const cursorPattern = /^(?:[0-2]\|[^|]{1,24}\|)?\d{4}-\d{2}-\d{2}\|[A-F0-9]{20}$/
 
 function dateFilter(value) {
   if (typeof value !== 'string' || !datePattern.test(value) || value < '1000-01-01') return ''
@@ -34,7 +36,7 @@ export function checkoutPosition(query) {
   return {}
 }
 
-export const checkoutCursor = row => row.departure + '|' + row.id
+export const checkoutCursor = row => (row.sort_group === undefined ? '' : row.sort_group + '|' + row.sort_lock + '|') + row.departure + '|' + row.id
 const checkoutColumns = `b.id,(SELECT reference FROM booking_references WHERE booking=b.id) AS reference,b.arrival,b.departure,b.guest,b.phone,b.pets,b.pet_kinds,b.total,
   ci.added_amount + ${addonCheckoutAmount('b.id')} + ${walkInDue('b.id')} AS checkin_amount,${walkInDue('b.id')} AS walkin_due,ci.checked_in_at,ci.booked_adults,ci.booked_children,ci.booked_seniors,c.guest_amount,c.discount_amount,c.free_guests,
   c.version,c.units_milli,c.electricity_rate,c.free_units_per_guest,c.electricity_amount,c.damage_amount,c.other_amount,c.note,c.promptpay,c.completed_at`
@@ -85,8 +87,25 @@ export async function checkoutRows(filters, position = {}, limit = checkoutPageS
   }
   const direction = position.before ? 'DESC' : 'ASC'
   const value = position.before || position.after
+  // Stays not checked out yet: past their check-out day first, then leaving today, then the rest; inside each group by
+  // lock (the first lock or room code of the booking; equipment-only bookings last). Only this list is sorted that way:
+  // it holds the current stays, while "Check-out แล้ว" and "ทุกสถานะ" reach back years and keep the indexed date order.
+  if (filters.status === 'open') {
+    const date = today()
+    const keys = value?.split('|')
+    const cursor = keys?.length === 4 ? ' WHERE (x.sort_group,x.sort_lock,x.departure,x.id) ' + (position.before ? '<' : '>') + ' (?,?,?,?)' : ''
+    const order = ['x.sort_group','x.sort_lock','x.departure','x.id'].map(key => key + ' ' + direction).join(',')
+    const [rows] = await database().execute(
+      `SELECT x.* FROM (SELECT ${checkoutColumns},
+         CASE WHEN b.departure < ? THEN 0 WHEN b.departure = ? THEN 1 ELSE 2 END AS sort_group,
+         COALESCE((SELECT MIN(l.code) FROM booking_lines l JOIN inventory i ON i.code=l.code WHERE l.booking=b.id AND ${lodgingLine}),'~') AS sort_lock
+       FROM bookings b LEFT JOIN booking_checkouts c ON c.booking=b.id LEFT JOIN booking_checkins ci ON ci.booking=b.id
+       WHERE ${clauses.join(' AND ')}) x${cursor} ORDER BY ${order} LIMIT ?`,
+      [date,date,...params,...(cursor ? [Number(keys[0]),keys[1],keys[2],keys[3]] : []),limit+1])
+    return rows
+  }
   if (value) {
-    const [date,id] = value.split('|')
+    const [date,id] = value.split('|').slice(-2)
     const operator = position.before ? '<' : '>'
     clauses.push(`(b.departure ${operator} ? OR (b.departure = ? AND b.id ${operator} ?))`)
     params.push(date,date,id)

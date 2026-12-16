@@ -110,6 +110,7 @@ export async function CheckoutList({query}) {
   const previous = position.before ? more : Boolean(position.after)
   const next = position.before ? Boolean(page.length) : more
   const exportQuery = new URLSearchParams(filters)
+  const date = today()
   return <section className="panel stack admin-content checkout-list">
     <AdminSearchForm key={exportQuery.toString()} className="admin-filters checkout-filters">
       <input type="hidden" name="section" value="checkout"/>
@@ -131,6 +132,8 @@ export async function CheckoutList({query}) {
           const { lodging, rentals } = summaries.get(row.id)
           const extra = extraCharge(row), due = checkoutDue(row)
           const nights = (Date.parse(row.departure) - Date.parse(row.arrival)) / 86400000
+          // When the guests are due to leave, like the check-in list: today, or already past the day without a check-out.
+          const leaving = row.completed_at ? '' : row.departure === date ? 'ออกวันนี้' : row.departure < date ? 'เลยวันออก' : ''
           // The co-* classes place each cell in the phone card; on a wide screen the table is unchanged.
           return <tr key={row.id}>
             <td data-label="จัดการ" className="co-action"><Link className="button secondary" scroll={false} href={adminUrl('checkout',{...current,view:row.id})}
@@ -147,6 +150,7 @@ export async function CheckoutList({query}) {
               {row.reference && <small className="co-ref">{row.reference}</small>}</td>
             <td data-label="สถานะ" className="co-status"><span className={'admin-status ' + (row.completed_at ? 'confirmed' : 'pending')}>
               {row.completed_at ? checkoutStatuses.done : checkoutStatuses.open}</span>
+              {leaving && <span className={'checkin-due' + (row.departure < date ? ' late' : '')}>{leaving}</span>}
               {due > 0 && <><br/><small>{row.completed_at ? 'รับยอดเพิ่มแล้ว' : 'รอรับยอดเพิ่ม'}</small></>}</td>
             <td data-label="จำนวนเงิน" className="admin-amount co-amount"><strong>{money(row.total + extra / 100)}</strong>
               {due > 0 && <><br/><small>ยอดเพิ่ม {money(due / 100)}</small></>}</td>
