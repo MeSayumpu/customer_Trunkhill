@@ -7,6 +7,7 @@ import { DateField } from './date-field'
 import { adminUrl } from './navigation'
 import { gearPrepData, gearPrepFilters } from './gear-prep-data'
 import { ChangeNote } from './booking-change-note'
+import { GearPrepGrid } from './gear-prep-grid'
 
 const number = new Intl.NumberFormat('th-TH')
 
@@ -38,22 +39,11 @@ export async function GearPrep({query={}}) {
     {data.waiting > 0 && <p className="notice"><AdminIcon name="pending"/> มีรายการที่ยังไม่ยืนยันซึ่งเช่าอุปกรณ์และเข้าพักวันเดียวกัน {number.format(data.waiting)} รายการ (ยังไม่นับรวมด้านล่าง)
       <Link className="text-button" href={adminUrl('bookings',{status:'review'})}> ไปตรวจสลิป →</Link></p>}
 
-    <section className="panel stack"><div><h2><AdminIcon name="gear"/> สรุปอุปกรณ์ที่ต้องเตรียม</h2>
-      <p className="small muted">ยอดรวมจากทุกรายการที่เข้าพักวันที่เลือก · "ลูกค้าพักต่อใช้อยู่" คืออุปกรณ์ที่ลูกค้าซึ่งเข้ามาก่อนหน้ายังใช้อยู่ในคืนเดียวกัน ยังไม่กลับเข้าคลัง</p></div>
-      <div className="admin-table-scroll"><table className="admin-table gear-prep-totals"><thead><tr><th>อุปกรณ์</th><th>ต้องเตรียม</th><th>จำนวนรายการจอง</th><th>ลูกค้าพักต่อใช้อยู่</th><th>สต๊อกทั้งหมด</th></tr></thead>
-        <tbody>{data.items.map(item => {
-          const short = item.quantity + item.out > item.stock
-          return <tr key={item.code} className={short ? 'gear-prep-short' : undefined}>
-            <td data-label="อุปกรณ์"><strong>{item.name}</strong>{item.tent && <small className="muted"> · เต็นท์</small>}</td>
-            <td data-label="ต้องเตรียม"><strong className="gear-prep-count">{number.format(item.quantity)}</strong></td>
-            <td data-label="จำนวนรายการจอง">{number.format(item.bookings)}</td>
-            <td data-label="ลูกค้าพักต่อใช้อยู่">{number.format(item.out)}</td>
-            <td data-label="สต๊อกทั้งหมด">{number.format(item.stock)}{short && <small className="gear-prep-warning"> <AdminIcon name="warning"/> เกินสต๊อก</small>}</td>
-          </tr>})}
-        {!data.items.length && <tr><td colSpan={5} className="admin-empty-cell">ไม่มีอุปกรณ์ให้เช่าที่ต้องเตรียมสำหรับวันที่เลือก</td></tr>}</tbody></table></div>
-    </section>
+    {/* Zones down the side, one column per piece of equipment, like the dashboard's booking calendar. */}
+    <GearPrepGrid key={data.day} grid={data.grid} items={data.items}/>
+    <p className="small muted">"ลูกค้าพักต่อใช้อยู่" คืออุปกรณ์ที่ลูกค้าซึ่งเข้ามาก่อนหน้ายังใช้อยู่ในคืนเดียวกัน ยังไม่กลับเข้าคลัง · "เหลือในคลัง" = สต๊อก − ใช้อยู่ − ต้องเตรียม</p>
 
-    <section className="panel stack"><div className="dashboard-section-head"><h2><AdminIcon name="checkin"/> แยกตามรายการจอง</h2>
+    <section className="panel stack"><div className="dashboard-section-head"><h2><AdminIcon name="checkin"/> รายละเอียดรายการจอง</h2>
       <Link className="text-button" href={adminUrl('checkin',{from:data.day,to:data.day})}>ไปหน้า Check-in →</Link></div>
       <p className="small muted">อุปกรณ์แยกตามล็อกหรือห้องที่ลูกค้าเลือกไว้ · รายการที่ยังไม่ Check-in แสดงก่อน</p>
       <div className="admin-table-scroll"><table className="admin-table gear-prep-bookings"><thead><tr><th>ผู้จอง</th><th>ล็อก / ห้อง</th><th>อุปกรณ์ที่ต้องเตรียม</th><th>คืน</th><th>สถานะ</th><th>จัดการ</th></tr></thead>

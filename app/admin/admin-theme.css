@@ -901,3 +901,15 @@
   background:#fff4dc; color:#7a4b00; font-size:12px; line-height:1.45; text-align:left; }
 .admin-ui .booking-change-note .admin-icon { margin-top:2px; flex:none; }
 .admin-ui .booking-change-when { color:#9a7a3d; white-space:nowrap; }
+
+/* Gear report grid (gear-prep-grid.jsx): the dashboard calendar's table with equipment columns. */
+.admin-ui .gear-prep-grid .dashboard-calendar-table thead th { white-space:normal; min-width:110px; }
+.admin-ui .gear-prep-head-note { display:block; font-size:10px; font-weight:400; color:#5d6b57; }
+.admin-ui .gear-prep-grid td[data-state=booked] { background:#f3f7ee; font-weight:700; font-size:14px; }
+.admin-ui .gear-prep-grid .dashboard-zone-count { font-size:14px; font-weight:700; }
+.admin-ui .gear-prep-grid .dashboard-zone-toggle:disabled,.admin-ui .gear-prep-grid .dashboard-zone-count:disabled { cursor:default; color:#8a9184; }
+.admin-ui .gear-prep-lock { min-width:170px; }
+.admin-ui .gear-prep-lock .dashboard-calendar-booking { margin-top:5px; }
+.admin-ui .gear-prep-grid tfoot th,.admin-ui .gear-prep-grid tfoot td { background:#f7f6ef; }
+.admin-ui .gear-prep-grid tfoot tr:first-child>* { border-top:2px solid #c9cfbd; }
+.admin-ui .gear-prep-grid tfoot td.gear-prep-short { background:#fff4f2; }
