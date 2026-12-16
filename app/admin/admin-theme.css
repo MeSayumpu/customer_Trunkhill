@@ -887,3 +887,11 @@
 .admin-ui .walk-in-dates,.admin-ui .walk-in-guest { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
 .admin-ui .walk-in-pay { display:grid; gap:6px; }
 .admin-ui .walk-in-total { margin:0; }
+
+/* Equipment to get ready for the day's arrivals (gear-prep.jsx). */
+.admin-ui .gear-prep-count { font-size:1.15rem; color:#30472f; }
+.admin-ui .gear-prep-short td { background:#fff4f2; }
+.admin-ui .gear-prep-warning { color:#b3261e; font-weight:700; white-space:nowrap; }
+.admin-ui .gear-prep-totals td:first-child,.admin-ui .gear-prep-bookings td:first-child { min-width:150px; }
+.admin-ui .gear-prep-bookings td:nth-child(3) { min-width:220px; }
+.admin-ui .gear-prep-groups { margin:0; padding:0; list-style:none; display:grid; gap:4px; }

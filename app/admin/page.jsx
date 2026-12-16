@@ -14,6 +14,7 @@ import { PlotMapSettings } from './plot-map-settings'
 import { CheckoutList } from './checkout'
 import { CheckinList } from './checkin'
 import { Dashboard } from './dashboard'
+import { GearPrep } from './gear-prep'
 import { BlockedPhones } from './blocked-phones'
 import {StoragePanel} from './storage-panel'
 import {BookingBackup} from './booking-backup'
@@ -52,6 +53,8 @@ export default async function Admin({ searchParams }) {
         <strong>Trunkhill</strong><small>จัดการแคมป์</small></div></div>
       <nav className="admin-menu" aria-label="เมนูผู้ดูแล">
         <Link href={adminUrl('dashboard')} aria-current={section === 'dashboard' ? 'page' : undefined}><AdminIcon name="dashboard"/>{adminSections.dashboard}</Link>
+        {/* The shop's daily report sits with the dashboard: equipment to get ready for today's arrivals. */}
+        <Link href={adminUrl('gearPrep')} aria-current={section === 'gearPrep' ? 'page' : undefined}><AdminIcon name="gearPrep"/>{adminSections.gearPrep}</Link>
         {menuGroups.map(group => <section className="admin-menu-group" key={group.id} aria-labelledby={'menu-' + group.id}>
           <h2 id={'menu-' + group.id}>{group.label}</h2>
           <div className="admin-menu-links">{group.sections.map(key =>
@@ -79,6 +82,7 @@ export default async function Admin({ searchParams }) {
           : query.error === 'wholeCampRates' ? 'กรอกจำนวนคนสูงสุดให้เพิ่มขึ้นทุกกลุ่ม และระบุราคากับหน่วยไฟฟรีเป็นจำนวนเต็ม'
           : 'ตรวจสอบข้อมูลที่ระบุอีกครั้ง'}/>
         {section === 'storage' ? <><StoragePanel/><BookingBackup query={query}/></> : section === 'dashboard' ? <Dashboard query={query} manager={manager}/> :
+          section === 'gearPrep' ? <GearPrep query={query}/> :
           section === 'cafe' ? <CafePage menu={await cafeMenu()}/> :
           section === 'bookings' ? <BookingList query={query}/> :
           section === 'blockedPhones' ? <BlockedPhones query={query}/> :

@@ -1,5 +1,6 @@
 export const adminSections = {
   dashboard: 'Dashboard',
+  gearPrep: 'เตรียมอุปกรณ์วันนี้',
   bookings: 'รายการจอง',
   checkin: 'Check-in',
   checkout: 'Check-out',
